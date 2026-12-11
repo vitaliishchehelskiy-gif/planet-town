@@ -1,0 +1,368 @@
+// DOM overlay: coins, season card, side buttons, build/upgrade panel, hint, toasts, floating numbers,
+// solar-flare button, modals (comet chest, welcome back) and the demo ad screen.
+import { BUILDINGS, BUILDING_ORDER } from '../balance/config.js';
+import { fmt, fmtRate } from './format.js';
+import { t } from '../i18n.js';
+
+const h = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+export function createHud(root, actions) {
+  root.innerHTML = '';
+
+  const money = h('div', 'card money');
+  const coinsEl = h('div', 'coins', '0');
+  const rateEl = h('div', 'rate', '+0' + t('perSec'));
+  money.append(h('span', 'coin-ico', '🪙'), h('div', 'money-text'));
+  money.lastChild.append(coinsEl, rateEl);
+
+  // Solar flare (rewarded): under the coins.
+  const flare = h('button', 'flare hidden');
+  const flareIco = h('span', 'flare-ico', '☀️');
+  const flareText = h('span', 'flare-text');
+  flare.append(flareIco, flareText);
+  flare.addEventListener('click', () => actions.onFlare());
+
+  const season = h('div', 'card season');
+  const seasonName = h('div', 'season-name');
+  const seasonBonus = h('div', 'season-bonus');
+  const seasonClock = h('div', 'season-clock');
+  const seasonBar = h('div', 'bar');
+  const seasonFill = h('div', 'fill');
+  seasonBar.append(seasonFill);
+  season.append(seasonName, seasonBonus, seasonClock, seasonBar);
+
+  const side = h('div', 'side');
+  const btn = (txt, label, fn) => {
+    const b = h('button', 'round', txt);
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', fn);
+    side.append(b);
+    return b;
+  };
+  btn('+', t('hud.zoomIn'), () => actions.onZoom(0.85));
+  btn('−', t('hud.zoomOut'), () => actions.onZoom(1 / 0.85));
+  const soundBtn = btn('🔊', t('hud.sound'), () => actions.onSound());
+  const questBtn = btn('📜', t('hud.quests'), () => actions.onQuests());
+  const questDot = h('span', 'dot');
+  questDot.hidden = true;
+  questBtn.append(questDot);
+  btn('🏆', t('hud.achievements'), () => actions.onAchievements());
+
+  const hint = h('div', 'hint');
+  const toasts = h('div', 'toasts');
+  const floats = h('div', 'floats');
+  const panel = h('div', 'panel hidden');
+  const modalLayer = h('div', 'modal-layer hidden');
+
+  root.append(money, flare, season, side, hint, toasts, floats, panel, modalLayer);
+
+  // Panel content is built once per open and updated in place, so taps never hit a replaced node.
+  let panelKey = '';
+  let refs = null;
+
+  function adButton(text, fn) {
+    const b = h('button', 'ad-btn', text);
+    b.addEventListener('click', fn);
+    return b;
+  }
+
+  function openBuild(slotId) {
+    panelKey = 'b' + slotId;
+    panel.innerHTML = '';
+    panel.className = 'panel build';
+    const head = h('div', 'panel-head');
+    const instant = adButton(t('panel.instantBuild'), () => actions.onInstant());
+    const ticket = h('div', 'ticket');
+    head.append(h('div', 'panel-title', t('panel.build')), ticket, instant, closeButton());
+    const row = h('div', 'cards');
+    const cards = {};
+    for (const type of BUILDING_ORDER) {
+      const def = BUILDINGS[type];
+      const c = h('button', 'bcard');
+      const price = h('div', 'price');
+      const sub = h('div', 'sub');
+      c.append(h('div', 'ico', def.icon), h('div', 'name', def.name), sub, price);
+      c.addEventListener('click', () => actions.onBuild(type));
+      row.append(c);
+      cards[type] = { c, price, sub };
+    }
+    panel.append(head, row);
+    refs = { cards, instant, ticket };
+  }
+
+  function openUpgrade(slotId) {
+    panelKey = 'u' + slotId;
+    panel.innerHTML = '';
+    panel.className = 'panel upgrade';
+    const head = h('div', 'panel-head');
+    const title = h('div', 'panel-title');
+    const instant = adButton(t('panel.instantUp'), () => actions.onInstant());
+    head.append(title, instant, closeButton());
+    const pips = h('div', 'pips');
+    const info = h('div', 'info');
+    const note = h('div', 'note');
+    const up = h('button', 'big-btn');
+    up.addEventListener('click', () => actions.onUpgrade());
+    panel.append(head, pips, info, note, up);
+    refs = { title, pips, info, note, up, instant };
+  }
+
+  function closeButton() {
+    const b = h('button', 'close', '✕');
+    b.setAttribute('aria-label', t('hud.close'));
+    b.addEventListener('click', () => actions.onClose());
+    return b;
+  }
+
+  let modalOpen = false;
+  let escAction = null;   // what Esc does in the open modal
+  const sheet = { key: '', rows: null };
+  function closeModal() {
+    modalOpen = false;
+    escAction = null;
+    sheet.key = '';
+    sheet.rows = null;
+    modalLayer.className = 'modal-layer hidden';
+    modalLayer.innerHTML = '';
+  }
+
+  // A scrollable list window (quests, achievements) with a close button; a tap on the backdrop closes it too.
+  function openSheet(key, title, subtitle) {
+    modalOpen = true;
+    escAction = closeModal;
+    sheet.key = key;
+    modalLayer.innerHTML = '';
+    modalLayer.className = 'modal-layer';
+    const box = h('div', 'modal sheet');
+    const head = h('div', 'sheet-head');
+    const close = h('button', 'close', '✕');
+    close.setAttribute('aria-label', t('hud.close'));
+    close.addEventListener('click', closeModal);
+    head.append(h('div', 'modal-title', title), close);
+    const list = h('div', 'sheet-list');
+    box.append(head, h('div', 'modal-text', subtitle), list);
+    modalLayer.append(box);
+    modalLayer.onclick = (e) => { if (e.target === modalLayer && sheet.key) closeModal(); };
+    return { box, list };
+  }
+
+  return {
+    setMoney(coins, rate, boosted) {
+      coinsEl.textContent = fmt(coins);
+      rateEl.textContent = '+' + fmtRate(rate) + t('perSec') + (boosted ? '  ☀️×2' : '');
+      rateEl.classList.toggle('boosted', !!boosted);
+    },
+    // mode: 'hidden' | 'ready' | 'active'
+    setFlare(mode, left = 0) {
+      flare.className = 'flare ' + mode;
+      flareText.textContent = mode === 'active' ? `×2 · ${mmss(left)}` : t('flare.btn');
+      flare.disabled = mode !== 'ready';
+    },
+    setSeason({ name, bonus, clock, progress }) {
+      seasonName.textContent = name;
+      seasonBonus.textContent = bonus;
+      seasonClock.textContent = clock;
+      seasonFill.style.width = (progress * 100).toFixed(1) + '%';
+    },
+    hideSound() { soundBtn.remove(); },
+    setSound(on) {
+      soundBtn.textContent = on ? '🔊' : '🔇';
+    },
+    // info: [{ type, cost, income, state: 'ok' | 'coins' | 'locked', unlock }]; extra: { instant, tickets }
+    showBuild(slotId, info, extra = {}) {
+      if (panelKey !== 'b' + slotId) openBuild(slotId);
+      const free = extra.tickets > 0;
+      refs.instant.hidden = !extra.instant || free;
+      refs.ticket.textContent = free ? `🎫 ×${extra.tickets}` : '';
+      for (const it of info) {
+        const r = refs.cards[it.type];
+        r.c.className = 'bcard ' + it.state;
+        if (it.state === 'locked') {
+          r.sub.textContent = t('card.locked');
+          r.price.textContent = fmt(it.unlock);
+        } else {
+          r.sub.textContent = it.type === 'park' ? t('card.park') : '+' + fmtRate(it.income) + t('perSec');
+          r.price.textContent = free ? t('card.free') : '🪙 ' + fmt(it.cost);
+        }
+      }
+    },
+    // u: { icon, name, level, max, income, next, cost, can, note, instant, pickSpec }
+    showUpgrade(slotId, u) {
+      if (panelKey !== 'u' + slotId) openUpgrade(slotId);
+      refs.title.textContent = `${u.icon} ${u.name}`;
+      refs.instant.hidden = !u.instant || u.level >= u.max || !!u.pickSpec;
+      if (u.pickSpec) {
+        refs.pips.textContent = '●'.repeat(u.level) + '○'.repeat(u.max - u.level) + '  ' + t('up.level', { l: u.level, m: u.max });
+        refs.info.textContent = u.infoText || t('up.income', { a: fmtRate(u.income) });
+        refs.note.textContent = t('up.specNote');
+        refs.up.textContent = t('up.specBtn');
+        refs.up.className = 'big-btn spec';
+        return;
+      }
+      refs.pips.textContent = '●'.repeat(u.level) + '○'.repeat(u.max - u.level) + '  ' + t('up.level', { l: u.level, m: u.max });
+      refs.info.textContent = u.infoText || (u.level >= u.max
+        ? t('up.income', { a: fmtRate(u.income) })
+        : t('up.incomeNext', { a: fmtRate(u.income), b: fmtRate(u.next) }));
+      refs.note.textContent = u.note || '';
+      if (u.level >= u.max) {
+        refs.up.textContent = t('up.max');
+        refs.up.className = 'big-btn max';
+      } else {
+        refs.up.textContent = t('up.btn', { c: fmt(u.cost) });
+        refs.up.className = 'big-btn ' + (u.can ? 'ok' : 'coins');
+      }
+    },
+    hidePanel() {
+      panelKey = '';
+      refs = null;
+      panel.className = 'panel hidden';
+    },
+    hint(text) {
+      hint.textContent = text || '';
+      hint.classList.toggle('show', !!text);
+    },
+    banner(title, sub) {
+      const b = h('div', 'banner');
+      b.append(h('div', 'banner-title', title), h('div', 'banner-sub', sub));
+      root.append(b);
+      setTimeout(() => b.remove(), 3000);
+    },
+    toast(text) {
+      const el = h('div', 'toast', text);
+      toasts.append(el);
+      setTimeout(() => el.remove(), 2400);
+    },
+    float(x, y, text, cls = '') {
+      const f = h('div', 'float ' + cls, text);
+      f.style.left = x + 'px';
+      f.style.top = y + 'px';
+      floats.append(f);
+      setTimeout(() => f.remove(), 1000);
+    },
+    shake() {
+      if (!refs) return;
+      const el = refs.up || panel;
+      el.classList.remove('shake');
+      void el.offsetWidth;
+      el.classList.add('shake');
+    },
+    // opts: { icon, title, text, amount, buttons: [{ label, kind: 'primary' | 'ad', onClick }] }
+    modal(opts) {
+      modalOpen = true;
+      escAction = null;
+      sheet.key = '';
+      sheet.rows = null;
+      modalLayer.innerHTML = '';
+      modalLayer.className = 'modal-layer';
+      const box = h('div', 'modal');
+      box.append(h('div', 'modal-ico', opts.icon), h('div', 'modal-title', opts.title));
+      if (opts.text) box.append(h('div', 'modal-text', opts.text));
+      if (opts.streak) {
+        // Daily gift: a row of 7 day bubbles, the current one highlighted.
+        const days = h('div', 'days');
+        const cap = opts.streakCap || 7;
+        const cur = ((opts.streak - 1) % cap) + 1;
+        for (let d = 1; d <= cap; d++) {
+          days.append(h('div', 'day' + (d < cur ? ' past' : d === cur ? ' now' : ''), d === cap ? '🎫' : String(d)));
+        }
+        box.append(days);
+      }
+      if (opts.amount != null) box.append(h('div', 'modal-amount', '🪙 ' + fmt(opts.amount) + (opts.ticket ? '  + 🎫' : '')));
+      const row = h('div', 'modal-buttons');
+      for (const b of opts.buttons) {
+        const e = h('button', 'mbtn ' + (b.kind || 'primary'));
+        if (b.sub) e.append(h('div', 'mbtn-main', b.label), h('div', 'mbtn-sub', b.sub));
+        else e.textContent = b.label;
+        e.addEventListener('click', () => { closeModal(); b.onClick(); });
+        row.append(e);
+        if (b.kind !== 'ad') escAction = () => e.click(); // Esc = the last non-ad choice (take / later / ok)
+      }
+      box.append(row);
+      modalLayer.append(box);
+    },
+    // Quests sheet. items: [{ id, icon, text, have, need, done, reward }]. Rebuilt only when the set of
+    // quests changes; progress is updated in place so a tap never lands on a replaced node.
+    showQuests(items) {
+      const key = 'q' + items.map((q) => q.id).join(',');
+      if (sheet.key !== key) {
+        const { list } = openSheet(key, t('quests.title'), t('quests.sub'));
+        sheet.rows = {};
+        for (const q of items) {
+          const row = h('div', 'qrow');
+          const text = h('div', 'qtext');
+          const bar = h('div', 'bar qbar');
+          const fill = h('div', 'fill');
+          bar.append(fill);
+          const count = h('div', 'qcount');
+          const body = h('div', 'qbody');
+          body.append(text, bar, count);
+          const claim = h('button', 'qclaim');
+          claim.addEventListener('click', () => actions.onClaimQuest(q.id));
+          row.append(h('div', 'qico', q.icon), body, claim);
+          list.append(row);
+          sheet.rows[q.id] = { row, text, fill, count, claim };
+        }
+      }
+      for (const q of items) {
+        const r = sheet.rows[q.id];
+        r.text.textContent = q.text;
+        r.fill.style.width = (100 * Math.min(1, q.have / q.need)).toFixed(1) + '%';
+        r.count.textContent = `${fmt(q.have)} / ${fmt(q.need)}`;
+        r.row.classList.toggle('done', q.done);
+        r.claim.textContent = q.done ? t('quests.claim', { r: q.reward }) : q.reward;
+        r.claim.disabled = !q.done;
+      }
+    },
+    // Achievements sheet. items: [{ icon, name, desc, got }]
+    showAchievements(items) {
+      const got = items.filter((a) => a.got).length;
+      const { list } = openSheet('a', t('ach.title'), t('ach.sub', { got, n: items.length }));
+      const grid = h('div', 'agrid');
+      for (const a of items) {
+        const c = h('div', 'acard' + (a.got ? ' got' : ''));
+        c.append(h('div', 'aico', a.got ? a.icon : '🔒'), h('div', 'aname', a.name), h('div', 'adesc', a.desc));
+        grid.append(c);
+      }
+      list.append(grid);
+    },
+    get sheetKey() { return sheet.key; },
+    setQuestBadge(n) {
+      questDot.textContent = n > 0 ? String(n) : '';
+      questDot.hidden = !(n > 0);
+    },
+    closeModal,
+    // Esc closes the open window the way its non-ad button would. Returns false when nothing was open.
+    escape() {
+      if (!modalOpen || !escAction) return false;
+      escAction();
+      return true;
+    },
+    get modalOpen() { return modalOpen; },
+    // Development stand-in for a rewarded ad: a 3-second countdown screen.
+    demoAd() {
+      return new Promise((resolve) => {
+        const layer = h('div', 'demo-ad');
+        const count = h('div', 'demo-count', '3');
+        layer.append(h('div', 'demo-label', t('ad.demo')), count, h('div', 'demo-note', t('ad.demoNote')));
+        root.append(layer);
+        let n = 3;
+        const timer = setInterval(() => {
+          n--;
+          count.textContent = String(n);
+          if (n <= 0) {
+            clearInterval(timer);
+            layer.remove();
+            resolve(true);
+          }
+        }, 1000);
+      });
+    },
+  };
+}
