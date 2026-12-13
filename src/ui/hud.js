@@ -2,7 +2,7 @@
 // solar-flare button, modals (comet chest, welcome back) and the demo ad screen.
 import { BUILDINGS, BUILDING_ORDER } from '../balance/config.js';
 import { fmt, fmtRate } from './format.js';
-import { t } from '../i18n.js';
+import { resIcon, t } from '../i18n.js';
 
 const h = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -19,8 +19,12 @@ export function createHud(root, actions) {
   const money = h('div', 'card money');
   const coinsEl = h('div', 'coins', '0');
   const rateEl = h('div', 'rate', '+0' + t('perSec'));
-  money.append(h('span', 'coin-ico', '🪙'), h('div', 'money-text'));
+  const coinIco = h('span', 'coin-ico', resIcon());
+  money.append(coinIco, h('div', 'money-text'));
   money.lastChild.append(coinsEl, rateEl);
+  const betaTag = h('div', 'beta-tag', 'BETA');
+  betaTag.hidden = true;
+  money.append(betaTag);
 
   // Solar flare (rewarded): under the coins.
   const flare = h('button', 'flare hidden');
@@ -42,18 +46,39 @@ export function createHud(root, actions) {
   const btn = (txt, label, fn) => {
     const b = h('button', 'round', txt);
     b.setAttribute('aria-label', label);
+    b.title = label;   // tooltip on PC
     b.addEventListener('click', fn);
     side.append(b);
     return b;
   };
   btn('+', t('hud.zoomIn'), () => actions.onZoom(0.85));
-  btn('−', t('hud.zoomOut'), () => actions.onZoom(1 / 0.85));
+  btn('−', t('hud.zoomOut'), () => actions.onZoom(1 / 0.85)).classList.add('gap-after');
   const soundBtn = btn('🔊', t('hud.sound'), () => actions.onSound());
   const questBtn = btn('📜', t('hud.quests'), () => actions.onQuests());
   const questDot = h('span', 'dot');
   questDot.hidden = true;
   questBtn.append(questDot);
   btn('🏆', t('hud.achievements'), () => actions.onAchievements());
+  // Flight to the next planet: shown once the current planet is complete.
+  const flyBtn = btn('🚀', t('hud.fly'), () => actions.onFly());
+  flyBtn.classList.add('fly');
+  flyBtn.hidden = true;
+  btn('🌌', t('hud.map'), () => actions.onPlanets()).classList.add('map');
+  const betaBtn = btn('🧪', t('hud.beta'), () => actions.onBeta());
+  betaBtn.classList.add('beta-btn');
+
+  // Visiting a completed planet: its name and the way home, where the build panel usually is.
+  const visit = h('div', 'card visit hidden');
+  const visitTitle = h('div', 'visit-title');
+  const visitHome = h('button', 'visit-home');
+  visitHome.addEventListener('click', () => actions.onVisit(-1));
+  visit.append(visitTitle, visitHome);
+
+  // Flight screen: covers the planet while the next one is built.
+  const flightLayer = h('div', 'flight');
+  const flightIco = h('div', 'flight-ico', '🚀');
+  const flightTitle = h('div', 'flight-title');
+  flightLayer.append(flightIco, flightTitle);
 
   const hint = h('div', 'hint');
   const toasts = h('div', 'toasts');
@@ -61,7 +86,20 @@ export function createHud(root, actions) {
   const panel = h('div', 'panel hidden');
   const modalLayer = h('div', 'modal-layer hidden');
 
-  root.append(money, flare, season, side, hint, toasts, floats, panel, modalLayer);
+  // Galaxy view: back button and title on top, a floating label per planet, a card for the chosen planet.
+  const gx = h('div', 'gx');
+  const gxTop = h('div', 'gx-top');
+  const gxBack = h('button', 'gx-back', t('gx.back'));
+  gxBack.addEventListener('click', () => actions.onGalaxyBack());
+  const gxHead = h('div', 'gx-head');
+  gxHead.append(h('div', 'gx-title', t('gx.title')), h('div', 'gx-hint', t('gx.drag')));
+  gxTop.append(gxBack, gxHead);
+  const gxLabels = h('div', 'gx-labels');
+  const gxCard = h('div', 'gx-card hidden');
+  gx.append(gxTop, gxLabels, gxCard);
+  let gxRows = [];
+
+  root.append(money, flare, season, side, visit, hint, toasts, floats, panel, gx, modalLayer, flightLayer);
 
   // Panel content is built once per open and updated in place, so taps never hit a replaced node.
   let panelKey = '';
@@ -165,6 +203,21 @@ export function createHud(root, actions) {
       flareText.textContent = mode === 'active' ? `×2 · ${mmss(left)}` : t('flare.btn');
       flare.disabled = mode !== 'ready';
     },
+    setFly(on) {
+      if (flyBtn.hidden === !on) return;
+      flyBtn.hidden = !on;
+    },
+    // Flight animation: the screen fades to a starfield, onCovered() runs once it is fully covered
+    // (the next planet is built then), and the starfield fades out after `sec` seconds in all.
+    flight(title, sec, onCovered) {
+      flightTitle.textContent = title;
+      flightLayer.classList.add('show');
+      const FADE = 600;
+      setTimeout(() => {
+        onCovered();
+        setTimeout(() => flightLayer.classList.remove('show'), Math.max(0, sec * 1000 - 2 * FADE));
+      }, FADE);
+    },
     setSeason({ name, bonus, clock, progress }) {
       seasonName.textContent = name;
       seasonBonus.textContent = bonus;
@@ -189,7 +242,7 @@ export function createHud(root, actions) {
           r.price.textContent = fmt(it.unlock);
         } else {
           r.sub.textContent = it.type === 'park' ? t('card.park') : '+' + fmtRate(it.income) + t('perSec');
-          r.price.textContent = free ? t('card.free') : '🪙 ' + fmt(it.cost);
+          r.price.textContent = free ? t('card.free') : resIcon() + ' ' + fmt(it.cost);
         }
       }
     },
@@ -274,7 +327,7 @@ export function createHud(root, actions) {
         }
         box.append(days);
       }
-      if (opts.amount != null) box.append(h('div', 'modal-amount', '🪙 ' + fmt(opts.amount) + (opts.ticket ? '  + 🎫' : '')));
+      if (opts.amount != null) box.append(h('div', 'modal-amount', resIcon() + ' ' + fmt(opts.amount) + (opts.ticket ? '  + 🎫' : '')));
       const row = h('div', 'modal-buttons');
       for (const b of opts.buttons) {
         const e = h('button', 'mbtn ' + (b.kind || 'primary'));
@@ -331,6 +384,96 @@ export function createHud(root, actions) {
         grid.append(c);
       }
       list.append(grid);
+    },
+    // Planet map sheet. items: [{ p, icon, name, note, kind: 'home' | 'done' | 'locked', go, here }]
+    showPlanets(items, doneCount) {
+      const { list } = openSheet('p', t('map.title'), t('map.sub', { got: doneCount, n: items.length }));
+      for (const it of items) {
+        const row = h('div', `qrow prow ${it.kind}${it.here ? ' here' : ''}`);
+        const body = h('div', 'qbody');
+        body.append(h('div', 'qtext', it.name), h('div', 'qcount', it.here ? t('map.here') : it.note));
+        row.append(h('div', 'qico', it.icon), body);
+        if (it.go) {
+          const go = h('button', 'qclaim', it.go);
+          go.addEventListener('click', () => { closeModal(); actions.onVisit(it.p); });
+          row.append(go);
+        }
+        list.append(row);
+      }
+    },
+    // Beta-test tools sheet. items: [{ icon, text, sub, onClick }]
+    showBeta(items) {
+      const { list } = openSheet('beta', t('beta.title'), t('beta.sub'));
+      for (const it of items) {
+        const row = h('button', 'qrow brow');
+        const body = h('div', 'qbody');
+        body.append(h('div', 'qtext', it.text), h('div', 'qcount', it.sub));
+        row.append(h('div', 'qico', it.icon), body);
+        row.addEventListener('click', it.onClick);
+        list.append(row);
+      }
+    },
+    setBeta(on) {
+      betaTag.hidden = !on;
+      betaBtn.classList.toggle('on', on);
+    },
+    // Resource icon of the home planet (after a flight).
+    setResource() {
+      coinIco.textContent = resIcon();
+    },
+    // ---------- galaxy view ----------
+    // items: [{ p, icon, name, status, kind: 'home' | 'done' | 'next' | 'locked', here }]
+    showGalaxy(items) {
+      document.body.classList.add('galaxy');
+      gxLabels.innerHTML = '';
+      gxCard.className = 'gx-card hidden';
+      gxRows = items.map((it) => {
+        const b = h('button', `gx-label ${it.kind}${it.here ? ' here' : ''}`);
+        b.append(h('div', 'gx-name', `${it.icon} ${it.name}`), h('div', 'gx-status', it.status));
+        b.addEventListener('click', () => actions.onGalaxySelect(it.p));
+        gxLabels.append(b);
+        return b;
+      });
+    },
+    // pos: [{ x, y, r, behind }] per planet; alpha: label opacity (fade in with the system).
+    placeGalaxy(pos, alpha, selected) {
+      gxLabels.style.opacity = alpha.toFixed(2);
+      gxRows.forEach((b, p) => {
+        const s = pos[p];
+        b.hidden = s.behind;
+        const half = b.offsetWidth / 2 + 6; // keep the label on screen
+        const x = Math.min(Math.max(s.x, half), window.innerWidth - half);
+        b.style.transform = `translate(${x.toFixed(1)}px, ${(s.y + Math.max(12, s.r) + 8).toFixed(1)}px) translateX(-50%)`;
+        b.classList.toggle('sel', p === selected);
+      });
+    },
+    // info: { icon, name, desc, res, status, action: { label, kind, disabled } | null }
+    galaxyCard(info) {
+      gxCard.innerHTML = '';
+      if (!info) { gxCard.className = 'gx-card hidden'; return; }
+      gxCard.className = 'gx-card';
+      const head = h('div', 'gx-card-head');
+      head.append(h('div', 'gx-card-ico', info.icon), h('div', 'gx-card-name', info.name));
+      gxCard.append(head, h('div', 'gx-card-desc', info.desc), h('div', 'gx-card-res', info.res), h('div', 'gx-card-status', info.status));
+      if (info.action) {
+        const b = h('button', 'big-btn ' + (info.action.disabled ? 'coins' : 'ok'), info.action.label);
+        b.disabled = !!info.action.disabled;
+        b.addEventListener('click', () => actions.onGalaxyAction());
+        gxCard.append(b);
+      }
+    },
+    hideGalaxy() {
+      document.body.classList.remove('galaxy');
+      gxLabels.innerHTML = '';
+      gxRows = [];
+      gxCard.className = 'gx-card hidden';
+    },
+    // info: { title, home } while visiting a completed planet; null at home.
+    setVisit(info) {
+      visit.classList.toggle('hidden', !info);
+      if (!info) return;
+      visitTitle.textContent = info.title;
+      visitHome.textContent = info.home;
     },
     get sheetKey() { return sheet.key; },
     setQuestBadge(n) {

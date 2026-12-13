@@ -1,5 +1,5 @@
 // Game state and versioned (de)serialisation (TZ §13).
-import { BUILDINGS, BUILDING_ORDER, ECONOMY, SAVE_VERSION, WORLD, SEASONS, SPECS } from '../balance/config.js';
+import { BUILDINGS, BUILDING_ORDER, ECONOMY, PLANETS, QUALITY, SAVE_VERSION, WORLD, SEASONS, SPECS } from '../balance/config.js';
 import { QUEST_KINDS } from './quests.js';
 
 export function createState() {
@@ -16,7 +16,10 @@ export function createState() {
     tickets: 0,            // free builds (instant-build ad, golden ticket)
     playTime: 0,           // seconds of active play; ad cooldowns are measured in it
     cd: {},                // ad bonus key → playTime when last used
+    planet: 0,             // index in config PLANETS
+    done: [],              // completed planets: { p: index, b: buildings as saved } (kept for the planet map)
     sound: true,
+    quality: QUALITY.levels[0], // render quality level; lowered automatically when FPS drops
     lastSeen: 0,
     quests: [],            // active quests, see sim/quests.js
     questSeq: 0,
@@ -26,18 +29,38 @@ export function createState() {
   };
 }
 
+export const packBuildings = (list) => list.map((b) => (b ? [b.t, b.l, b.v, b.s || 0] : 0));
+
+function readBuildings(arr, out) {
+  if (!Array.isArray(arr)) return out;
+  for (let i = 0; i < out.length; i++) {
+    const e = arr[i];
+    if (Array.isArray(e) && BUILDINGS[e[0]]) {
+      const spec = int(e[3], 0, 0, 2);
+      out[i] = { t: e[0], l: int(e[1], 1, 1, ECONOMY.maxLevel), v: int(e[2], 0, 0, 7), s: SPECS[e[0]] ? spec : 0 };
+    }
+  }
+  return out;
+}
+
+// Saved town (packBuildings) → building objects, e.g. a completed planet for the planet map.
+export const unpackBuildings = (arr) => readBuildings(arr, new Array(WORLD.slotCount).fill(null));
+
 export function serialize(state, now) {
   return {
     v: SAVE_VERSION,
     coins: state.coins,
     earned: state.earned,
-    b: state.buildings.map((b) => (b ? [b.t, b.l, b.v, b.s || 0] : 0)),
+    b: packBuildings(state.buildings),
+    pl: state.planet,
+    done: state.done,
     day: state.dayTime,
     season: state.season,
     seasonTime: state.seasonTime,
     boost: state.boostLeft,
     comet: state.cometTimer,
     sound: state.sound,
+    gfx: state.quality,
     tickets: state.tickets,
     play: state.playTime,
     cd: state.cd,
@@ -70,13 +93,16 @@ export function deserialize(data) {
   if (!data || typeof data !== 'object' || !(data.v >= 1)) return s;
   s.coins = num(data.coins, s.coins, 0);
   s.earned = num(data.earned, s.earned, 0);
-  if (Array.isArray(data.b)) {
-    for (let i = 0; i < s.buildings.length; i++) {
-      const e = data.b[i];
-      if (Array.isArray(e) && BUILDINGS[e[0]]) {
-        const spec = int(e[3], 0, 0, 2);
-        s.buildings[i] = { t: e[0], l: int(e[1], 1, 1, ECONOMY.maxLevel), v: int(e[2], 0, 0, 7), s: SPECS[e[0]] ? spec : 0 };
-      }
+  readBuildings(data.b, s.buildings);
+  // v1–v2 saves have no planets: they load as the first planet with nothing completed.
+  s.planet = int(data.pl, 0, 0, PLANETS.length - 1);
+  if (Array.isArray(data.done)) {
+    const seen = new Set();
+    for (const d of data.done) {
+      const p = d && int(d.p, -1, -1, PLANETS.length - 1);
+      if (!(p >= 0) || p >= s.planet || seen.has(p)) continue; // only planets before the current one
+      seen.add(p);
+      s.done.push({ p, b: packBuildings(readBuildings(d.b, new Array(WORLD.slotCount).fill(null))) });
     }
   }
   s.dayTime = num(data.day, s.dayTime, 0, 1);
@@ -85,6 +111,7 @@ export function deserialize(data) {
   s.boostLeft = num(data.boost, 0, 0);
   s.cometTimer = num(data.comet, s.cometTimer, 0);
   s.sound = data.sound !== false;
+  if (QUALITY.levels.includes(data.gfx)) s.quality = data.gfx;
   s.tickets = Math.floor(num(data.tickets, 0, 0, 99));
   s.playTime = num(data.play, 0, 0);
   if (data.cd && typeof data.cd === 'object') {

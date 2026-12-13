@@ -51,5 +51,19 @@ export function createAds(platform, { onStart, onEnd }) {
         onEnd();
       }
     },
+    // Interstitial (TZ §8.3: only at natural pauses, e.g. the flight to a new planet). Never blocks the game.
+    async interstitial() {
+      if (busy) return;
+      busy = true;
+      onStart();
+      try {
+        await platform.requestInterstitialAd();
+      } catch (e) {
+        platform.logWarning('interstitial ad error: ' + (e && e.message));
+      } finally {
+        busy = false;
+        onEnd();
+      }
+    },
   };
 }

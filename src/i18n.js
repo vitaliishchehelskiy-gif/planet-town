@@ -36,7 +36,7 @@ const STRINGS = {
     'note.nearby': 'Зданий рядом: {n}', 'note.neighbors': '🤝 Соседи: +{p}%', 'note.tap': '{icon} Тап ×{x}',
     'note.season': '{icon} Сезон: ×1.5', 'note.flare': '☀️ Вспышка: ×2',
 
-    'toast.noCoins': 'Не хватает монет', 'toast.locked': 'Откроется после {n} 🪙 заработка',
+    'toast.noCoins': 'Не хватает: {res}', 'toast.locked': 'Откроется после {n} 🪙 заработка',
     'toast.freeBuild': '🎫 Бесплатная постройка!', 'toast.maxLevel': '⭐ Максимальный уровень!',
     'toast.pickFree': '🎫 Выбери здание — постройка бесплатна', 'toast.needBuild': 'Построй первое здание — появятся задания',
     'toast.ticketQuest': '🎫 Золотой билет: следующая постройка бесплатна', 'toast.ticketPlus': '🎫 + золотой билет!',
@@ -56,7 +56,38 @@ const STRINGS = {
     'daily.title': 'Ежедневный подарок', 'daily.first': 'Заходи каждый день — подарок растёт!',
     'daily.streak': (p) => `${p.n} ${ru(p.n, 'день', 'дня', 'дней')} подряд — подарок растёт!`,
     'complete.title': 'Планета мечты!', 'complete.ok': 'Ура!',
-    'complete.text': 'Все {n} мест застроены и улучшены до {l} уровня — новых зданий и улучшений больше нет. Городок продолжает приносить монеты, ловите кометы и собирайте подарки!',
+    'complete.text': 'Все места застроены и улучшены до {l} уровня — новых зданий и улучшений больше нет. Городок продолжает приносить монеты, ловите кометы и собирайте подарки!',
+    'planet.earth': 'Земля', 'planet.mars': 'Марс', 'planet.jupiter': 'Юпитер', 'planet.pluto': 'Плутон',
+    'res.earth': 'монеты', 'res.mars': 'руда', 'res.jupiter': 'энергия', 'res.pluto': 'кристаллы',
+    'pdesc.earth': 'Реки, леса и уютные городки. Валюта — монеты.',
+    'pdesc.mars': 'Красная пустыня без воды и деревьев: кратеры, сухие каньоны, купола колонистов. Добывают руду.',
+    'pdesc.jupiter': 'Газовый гигант: город парит над вечными облаками, дирижабли и плазменные реакторы. Копят энергию.',
+    'pdesc.pluto': 'Ледяной край системы: тёмное небо днём, замёрзшие реки, ледяные шпили и светящиеся грибы. Ценятся кристаллы.',
+    'b.mars.house': 'Жилой купол', 'b.mars.farm': 'Теплица', 'b.mars.park': 'Кактусовый сад', 'b.mars.shop': 'Космопорт', 'b.mars.factory': 'Рудник',
+    'b.jupiter.house': 'Аэродом', 'b.jupiter.farm': 'Газосборник', 'b.jupiter.park': 'Небесный сад', 'b.jupiter.shop': 'Воздушный рынок', 'b.jupiter.factory': 'Плазменный реактор',
+    'b.pluto.house': 'Иглу', 'b.pluto.farm': 'Грибная ферма', 'b.pluto.park': 'Ледяной сад', 'b.pluto.shop': 'Обсерватория', 'b.pluto.factory': 'Кристальная шахта',
+    'hud.fly': 'Полёт к новой планете',
+    'gx.title': '🌌 Солнечная система', 'gx.back': '← Назад', 'gx.fly': '🚀 Лететь', 'gx.locked': '🔒 Сначала заверши: {name}',
+    'gx.lockedShort': '🔒 закрыта', 'gx.ready': '🚀 можно лететь', 'gx.res': 'Ресурс: {icon} {name}',
+    'fly.title': 'Планета готова!', 'fly.go': '🚀 Лететь', 'fly.later': 'Позже',
+    'fly.text': 'Все места застроены и улучшены до {l} уровня. Впереди {name}: город начнётся заново, а весь доход навсегда вырастет до ×{mul}.',
+    'fly.flight': 'Летим: {name}', 'fly.arrived': '{icon} {name}', 'fly.bonus': 'Доход ×{mul} навсегда',
+    'hud.map': 'Карта планет', 'map.title': '🪐 Планеты', 'map.sub': 'Завершено {got} из {n}. Готовые города можно навестить',
+    'map.home': 'Здесь строится твой город', 'map.locked': 'Заверши предыдущую планету',
+    'map.done': (p) => `Завершена · ${p.n} ${ru(p.n, 'здание', 'здания', 'зданий')}`,
+    'map.here': '📍 Ты здесь', 'map.visit': '👀 Навестить', 'map.goHome': '🏠 Домой',
+    'gx.drag': 'Тяни — вращать · колесо — масштаб',
+    'hud.beta': 'Бета-тест', 'beta.title': '🧪 Бета-тест',
+    'beta.text': 'Бесконечный ресурс, все планеты и здания открыты. Прогресс в бета-режиме не сохраняется — твоё настоящее сохранение не изменится.',
+    'beta.enable': '🧪 Включить', 'beta.cancel': 'Отмена', 'beta.onTitle': '🧪 Бета-тест', 'beta.onSub': '∞ ресурса · все планеты открыты',
+    'beta.sub': 'Ничего не сохраняется. «Выйти» вернёт настоящую игру.',
+    'beta.status': '🧪 открыта', 'beta.go': '🧪 Открыть планету',
+    'beta.planets': 'Любая планета', 'beta.planets.d': 'Открыть солнечную систему и перелететь куда угодно',
+    'beta.showcase': 'Витрина зданий', 'beta.showcase.d': 'Все типы на всех уровнях и специализациях',
+    'beta.max': 'Всё на максимум', 'beta.max.d': 'Улучшить все здания до 5 уровня',
+    'beta.clear': 'Очистить планету', 'beta.clear.d': 'Снести все здания на этой планете',
+    'beta.season': 'Следующий сезон', 'beta.season.d': 'Посмотреть планету в другое время года',
+    'beta.exit': 'Выйти из бета-теста', 'beta.exit.d': 'Перезапустить игру с настоящим сохранением',
 
     'quests.title': '📜 Задания', 'quests.sub': 'Выполняй — получай монеты и золотые билеты 🎫', 'quests.claim': 'Забрать {r}',
     'q.build1': 'Построй: {name}', 'q.buildN': 'Построй {n} × {name}',
@@ -109,7 +140,7 @@ const STRINGS = {
     'note.nearby': 'Buildings nearby: {n}', 'note.neighbors': '🤝 Neighbors: +{p}%', 'note.tap': '{icon} Tap ×{x}',
     'note.season': '{icon} Season: ×1.5', 'note.flare': '☀️ Flare: ×2',
 
-    'toast.noCoins': 'Not enough coins', 'toast.locked': 'Unlocks after earning {n} 🪙',
+    'toast.noCoins': 'Not enough {res}', 'toast.locked': 'Unlocks after earning {n} 🪙',
     'toast.freeBuild': '🎫 Free build!', 'toast.maxLevel': '⭐ Max level!',
     'toast.pickFree': '🎫 Pick a building — this one is free', 'toast.needBuild': 'Build your first building to get quests',
     'toast.ticketQuest': '🎫 Golden ticket: your next build is free', 'toast.ticketPlus': '🎫 + golden ticket!',
@@ -130,6 +161,37 @@ const STRINGS = {
     'daily.streak': (p) => `${p.n} days in a row — the gift grows!`,
     'complete.title': 'Dream Planet!', 'complete.ok': 'Hooray!',
     'complete.text': 'All {n} spots are built and upgraded to level {l} — there are no more buildings or upgrades. Your town keeps earning coins, so keep catching comets and collecting gifts!',
+    'planet.earth': 'Earth', 'planet.mars': 'Mars', 'planet.jupiter': 'Jupiter', 'planet.pluto': 'Pluto',
+    'res.earth': 'coins', 'res.mars': 'ore', 'res.jupiter': 'energy', 'res.pluto': 'crystals',
+    'pdesc.earth': 'Rivers, forests and cosy towns. Currency: coins.',
+    'pdesc.mars': 'A red desert with no water or trees: craters, dry canyons, colony domes. They mine ore.',
+    'pdesc.jupiter': 'A gas giant: the city floats above endless clouds, with airships and plasma reactors. They store energy.',
+    'pdesc.pluto': 'The icy edge of the system: a dark daytime sky, frozen rivers, ice spires and glowing mushrooms. Crystals are prized.',
+    'b.mars.house': 'Habitat Dome', 'b.mars.farm': 'Greenhouse', 'b.mars.park': 'Cactus Garden', 'b.mars.shop': 'Spaceport', 'b.mars.factory': 'Ore Mine',
+    'b.jupiter.house': 'Sky Home', 'b.jupiter.farm': 'Gas Harvester', 'b.jupiter.park': 'Sky Garden', 'b.jupiter.shop': 'Air Market', 'b.jupiter.factory': 'Plasma Reactor',
+    'b.pluto.house': 'Igloo', 'b.pluto.farm': 'Mushroom Farm', 'b.pluto.park': 'Ice Garden', 'b.pluto.shop': 'Observatory', 'b.pluto.factory': 'Crystal Mine',
+    'hud.fly': 'Fly to a new planet',
+    'gx.title': '🌌 Solar System', 'gx.back': '← Back', 'gx.fly': '🚀 Fly', 'gx.locked': '🔒 Complete first: {name}',
+    'gx.lockedShort': '🔒 locked', 'gx.ready': '🚀 ready to fly', 'gx.res': 'Resource: {icon} {name}',
+    'fly.title': 'Planet complete!', 'fly.go': '🚀 Fly', 'fly.later': 'Later',
+    'fly.text': 'All {n} spots at level {l}. Next stop: {name}. Your town starts over there, and all income grows to ×{mul} for good.',
+    'fly.flight': 'Flying to: {name}', 'fly.arrived': '{icon} {name}', 'fly.bonus': 'Income ×{mul} for good',
+    'hud.map': 'Planet map', 'map.title': '🪐 Planets', 'map.sub': 'Completed {got} of {n}. Visit your finished towns any time',
+    'map.home': 'Your town is growing here', 'map.locked': 'Complete the previous planet first',
+    'map.done': (p) => `Completed · ${p.n} buildings`,
+    'map.here': '📍 You are here', 'map.visit': '👀 Visit', 'map.goHome': '🏠 Home',
+    'gx.drag': 'Drag to rotate · wheel to zoom',
+    'hud.beta': 'Beta test', 'beta.title': '🧪 Beta test',
+    'beta.text': 'Endless resource, every planet and building open. Nothing is saved in beta — your real save stays as it is.',
+    'beta.enable': '🧪 Turn on', 'beta.cancel': 'Cancel', 'beta.onTitle': '🧪 Beta test', 'beta.onSub': '∞ resource · all planets open',
+    'beta.sub': 'Nothing is saved. "Exit" brings back the real game.',
+    'beta.status': '🧪 open', 'beta.go': '🧪 Open planet',
+    'beta.planets': 'Any planet', 'beta.planets.d': 'Open the solar system and fly anywhere',
+    'beta.showcase': 'Building showcase', 'beta.showcase.d': 'Every type at every level and specialisation',
+    'beta.max': 'Max everything', 'beta.max.d': 'Upgrade every building to level 5',
+    'beta.clear': 'Clear planet', 'beta.clear.d': 'Remove every building on this planet',
+    'beta.season': 'Next season', 'beta.season.d': 'See the planet in another season',
+    'beta.exit': 'Exit beta test', 'beta.exit.d': 'Restart the game with the real save',
 
     'quests.title': '📜 Quests', 'quests.sub': 'Complete them for coins and golden tickets 🎫', 'quests.claim': 'Collect {r}',
     'q.build1': 'Build: {name}', 'q.buildN': 'Build {n} × {name}',
@@ -167,11 +229,20 @@ export function setLang(tag) {
 
 export const getLang = () => lang;
 
-// t('key', { name: 'x' }) — {name} placeholders; a function entry gets the params (plurals).
+// Theme = the home planet (config PLANETS id): building names and the resource icon/name follow it.
+let theme = 'earth';
+let resIco = '🪙';
+export function setTheme(id, icon) { theme = id; resIco = icon || '🪙'; }
+export const getTheme = () => theme;
+export const resIcon = () => resIco;
+
+// t('key', { name: 'x' }) — {name} placeholders ({res} = the theme's resource); a function entry gets the
+// params (plurals). 🪙 in any text becomes the theme's resource icon.
 export function t(key, params = {}) {
   const v = STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
-  if (typeof v === 'function') return v(params);
-  return v.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m));
+  const out = typeof v === 'function' ? v(params)
+    : v.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : k === 'res' ? t('res.' + theme) : m));
+  return resIco === '🪙' ? out : out.replaceAll('🪙', resIco);
 }
 
 // Specialisation description built from its numbers (config SPECS).

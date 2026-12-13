@@ -90,6 +90,13 @@
     .qclaim { min-height: 46px; min-width: 84px; padding: 0 10px; border-radius: 14px; font-size: 14px; font-weight: 700; background: #f1f3f5 !important; color: #868e96 !important; }
     .qrow.done .qclaim { background: linear-gradient(#69db7c, #40c057) !important; color: #fff !important; animation: pulse 1.6s ease-in-out infinite; }
     .agrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+    .prow .qclaim { background: linear-gradient(#69db7c, #40c057) !important; color: #fff !important; }
+    .prow.locked { opacity: 0.6; }
+    .prow.here { background: #f3f0ff; box-shadow: inset 0 0 0 2px #9775fa; }
+    .visit { left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; white-space: nowrap; }
+    .visit.hidden { display: none; }
+    .visit-title { font-size: 18px; font-weight: 700; }
+    .visit-home { min-height: 46px; padding: 0 16px; border-radius: 14px; font-size: 16px; font-weight: 700; pointer-events: auto; background: linear-gradient(#69db7c, #40c057) !important; color: #fff !important; }
     .acard { background: #f1f3f5; border-radius: 16px; padding: 10px 6px; text-align: center; opacity: 0.6; }
     .acard.got { background: linear-gradient(#fff9db, #ffec99); opacity: 1; box-shadow: inset 0 0 0 2px #fcc419; }
     .aico { font-size: 32px; }
@@ -108,6 +115,18 @@
       display: flex; flex-direction: column; flex-wrap: wrap-reverse; align-content: flex-start; gap: 10px; }
     .round { width: 48px; height: 48px; border-radius: 50%; background: var(--card); font-size: 24px; font-weight: 700; box-shadow: 0 3px 10px rgba(60, 50, 110, 0.18); }
     .round:active { transform: scale(0.92); }
+    .round.fly { background: linear-gradient(#ffe8a3, #ffc94d); animation: pulse 1.6s ease-in-out infinite; }
+
+    /* Flight to the next planet: a warp starfield covering the screen while the new planet is built. */
+    .flight { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+      color: #fff; opacity: 0; pointer-events: none; transition: opacity .6s;
+      background: repeating-linear-gradient(180deg, transparent 0 46px, rgba(255, 255, 255, 0.22) 46px 48px), radial-gradient(circle at 50% 55%, #3a2a7a, #0b0820 70%);
+      background-size: 9px 48px, 100% 100%; animation: warp .35s linear infinite; }
+    .flight.show { opacity: 1; pointer-events: auto; }
+    .flight-ico { font-size: 72px; animation: hover 1s ease-in-out infinite; }
+    @keyframes hover { 50% { transform: translateY(-10px) rotate(-6deg); } }
+    .flight-title { font-size: min(30px, 7vw); font-weight: 800; text-align: center; padding: 0 16px; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+    @keyframes warp { to { background-position: 0 48px, 0 0; } }
 
     .hint { position: absolute; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(59, 51, 85, 0.82); color: #fff;
       padding: 12px 20px; border-radius: 22px; font-size: 18px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .3s; }
@@ -159,6 +178,64 @@
     .shake { animation: shake .3s; }
     @keyframes shake { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
 
+    /* Galaxy view: the planet HUD steps aside, planet labels float over the 3D system. */
+    body.galaxy #hud > :not(.gx):not(.flight):not(.toasts):not(.modal-layer):not(.banner) { opacity: 0; pointer-events: none !important; }
+    body.galaxy #hud > :not(.gx):not(.flight):not(.modal-layer) * { pointer-events: none !important; }
+    .gx { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .5s; }
+    body.galaxy .gx { opacity: 1; }
+    body:not(.galaxy) .gx * { pointer-events: none !important; }
+    .gx-top { position: absolute; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px; }
+    .gx-back { min-height: 48px; padding: 0 18px; border-radius: 24px; font-size: 17px; font-weight: 700; background: rgba(255, 255, 255, 0.92) !important; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35); }
+    .gx-title { color: #fff; font-size: min(24px, 5.6vw); font-weight: 800; text-shadow: 0 2px 10px rgba(80, 60, 255, 0.8); }
+    .gx-labels { position: absolute; inset: 0; transition: none; }
+    .gx-label { position: absolute; left: 0; top: 0; padding: 5px 12px; border-radius: 14px; background: rgba(14, 12, 40, 0.62) !important; color: #fff !important;
+      border: 1px solid rgba(170, 160, 255, 0.45) !important; text-align: center; white-space: nowrap; backdrop-filter: blur(4px); }
+    .gx-label[hidden] { display: none; }
+    .gx-name { font-size: 16px; font-weight: 800; }
+    .gx-status { font-size: 12px; opacity: 0.8; }
+    .gx-label.locked { opacity: 0.6; }
+    .gx-label.next { border-color: #ffd43b !important; box-shadow: 0 0 14px rgba(255, 212, 59, 0.6); animation: pulse 1.6s ease-in-out infinite; }
+    .gx-label.here .gx-name::before { content: '📍 '; }
+    .gx-label.sel { background: rgba(112, 72, 232, 0.85) !important; border-color: #fff !important; }
+    .gx-card { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100% - 24px)); box-sizing: border-box;
+      background: rgba(20, 16, 52, 0.88); color: #fff; border-radius: 22px; padding: 14px 16px 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); border: 1px solid rgba(170, 160, 255, 0.35);
+      pointer-events: auto; transition: transform .25s, opacity .25s; }
+    .gx-card.hidden { transform: translate(-50%, 130%); opacity: 0; pointer-events: none; }
+    .gx-card-head { display: flex; align-items: center; gap: 10px; }
+    .gx-card-ico { font-size: 36px; }
+    .gx-card-name { font-size: 24px; font-weight: 800; }
+    .gx-card-desc { font-size: 14px; opacity: 0.85; margin-top: 6px; }
+    .gx-card-res { font-size: 14px; font-weight: 700; color: #ffd43b; margin-top: 6px; }
+    .gx-card-status { font-size: 13px; opacity: 0.75; margin-top: 2px; }
+    .gx-card .big-btn.coins { background: rgba(255, 255, 255, 0.12); color: #ced4da; }
+
+    /* ---------- UI polish: glass cards, grouped side buttons, desktop hover ---------- */
+    .card, .round, .panel { backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3); border: 1px solid rgba(255, 255, 255, 0.7) !important; }
+    .money { border-radius: 22px; }
+    .coin-ico { filter: drop-shadow(0 2px 3px rgba(60, 50, 110, 0.25)); }
+    .round { transition: transform .15s, box-shadow .15s; }
+    .round.gap-after { margin-bottom: 8px; }
+    .round.map { background: linear-gradient(#5f3dc4, #2b1d6e) !important; box-shadow: 0 3px 12px rgba(95, 61, 196, 0.5); }
+    .round.beta-btn { font-size: 21px; }
+    .round.beta-btn.on { background: linear-gradient(#d0bfff, #845ef7) !important; box-shadow: 0 0 0 3px rgba(132, 94, 247, 0.35), 0 3px 12px rgba(132, 94, 247, 0.5); }
+    .beta-tag { align-self: flex-start; margin-left: 4px; padding: 2px 7px; border-radius: 8px; font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #fff; background: linear-gradient(#9775fa, #7048e8); }
+    .beta-tag[hidden] { display: none; }
+    .brow { width: 100%; text-align: left; background: #f8f7ff !important; }
+    .brow:active { transform: scale(0.98); }
+    .panel-title { font-size: 19px; font-weight: 800; }
+    .bcard { transition: transform .15s, box-shadow .15s; }
+    .gx-head { display: flex; flex-direction: column; }
+    .gx-hint { color: #d0d4ff; font-size: 13px; font-weight: 600; opacity: 0.85; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+    .gx-label { transition: background .2s; }
+    .gx-label.beta { border-color: #b197fc !important; }
+    @media (hover: hover) {
+      .round:hover { transform: scale(1.1); box-shadow: 0 5px 16px rgba(60, 50, 110, 0.3); }
+      .bcard.ok:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 3px var(--ok), 0 6px 14px rgba(64, 192, 87, 0.3); }
+      .big-btn:hover, .mbtn:hover, .gx-back:hover, .visit-home:hover { filter: brightness(1.06); }
+      .brow:hover, .qrow.brow:hover { background: #efeaff !important; }
+      .gx-label:hover { background: rgba(60, 40, 140, 0.8) !important; }
+    }
+
     @media (orientation: landscape) and (max-height: 500px) {
       .panel { width: min(520px, 60%); }
       .bcard { min-height: 96px; }
@@ -168,6 +245,8 @@
 <body>
   <canvas id="world" aria-label="Планета"></canvas>
   <div id="hud"></div>
+  <!-- YouTube Playables SDK must load before the game. Outside Playables the game falls back to the local mock. -->
+  <script src="https://www.youtube.com/game_api/v1"></script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

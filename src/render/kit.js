@@ -2,7 +2,7 @@
 // Parts flagged `glow` (windows/lamps, lit at night) and `roof` (snow-capped in winter) get their own geometries.
 // Boxes get rounded edges and materials use smooth shading; deliberately faceted parts (pyramid roofs,
 // prism roofs, star badge) get flat normals here.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { SURF } from './surface.js';
 
 const dummy = new THREE.Object3D();

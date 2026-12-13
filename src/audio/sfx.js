@@ -52,6 +52,9 @@ export function createSfx() {
     setAllowed(on) { platformOn = on; apply(); },
     setAdMute(on) { adMute = on; apply(); },
     get audible() { return audible(); },
+    // For the music (audio/music.js): same context and output, so it pauses and mutes with the effects.
+    get ctx() { return ctx; },
+    get bus() { return master; },
     comet() {
       tone(900, 0.5, { type: 'sine', vol: 0.12, slide: 0.4 });
       tone(1400, 0.35, { type: 'triangle', vol: 0.08, slide: 0.6, delay: 0.05 });

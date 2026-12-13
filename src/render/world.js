@@ -1,5 +1,5 @@
 // Scene, camera, planet, slot markers, building meshes and coin particles.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { INPUT, WORLD } from '../balance/config.js';
 import { buildingGeometry, levelGeometry, specGeometry } from './models.js';
 import { createBloom } from './bloom.js';
@@ -15,14 +15,28 @@ const q1 = new THREE.Quaternion();
 export const ZOOM_MIN = INPUT.zoomMin;
 export const ZOOM_MAX = INPUT.zoomMax;
 
-export function createWorld(canvas, slots) {
+// Land per planet (config PLANETS id): building lots, rock and peak caps of the ground shader (linear RGB),
+// ground grain (0 = smooth cloud tops), flying "coins" (the planet's resource).
+const LAND = {
+  earth:   { lot: '#d8c79c', rockA: [0.46, 0.42, 0.38], rockB: [0.6, 0.56, 0.5], cap: [0.96, 0.97, 1], grain: 1, coin: '#ffc928', coinGlow: '#d08a00' },
+  mars:    { lot: '#b77a56', rockA: [0.36, 0.15, 0.08], rockB: [0.58, 0.28, 0.16], cap: [0.92, 0.84, 0.78], grain: 1, coin: '#e8703a', coinGlow: '#7a2a08' },
+  jupiter: { lot: '#aeb8c6', rockA: [0.62, 0.42, 0.28], rockB: [0.82, 0.66, 0.5], cap: [1, 0.94, 0.86], grain: 0.2, coin: '#8ff3ff', coinGlow: '#1c7ed6' },
+  pluto:   { lot: '#cdd8e8', rockA: [0.3, 0.33, 0.42], rockB: [0.52, 0.56, 0.66], cap: [1, 1, 1], grain: 0.75, coin: '#b5f5ff', coinGlow: '#3bc9db' },
+};
+
+// planetDef: an entry of config PLANETS (relief and river of the land built first).
+const STYLE = ['earth', 'mars', 'jupiter', 'pluto']; // ground shader uStyle
+
+export function createWorld(canvas, slots, planetDef) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = !/[?&]noshadow/.test(location.search);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  // Bloom post-process (off with ?nobloom for weak devices / comparison).
-  const bloom = /[?&]nobloom/.test(location.search) ? null : createBloom(renderer);
+  // Bloom post-process (off with ?nobloom for comparison, and on the low quality level). Built on first use.
+  const noBloom = /[?&]nobloom/.test(location.search);
+  let bloom = null;
+  let useBloom = !noBloom;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 400);
@@ -54,73 +68,112 @@ export function createWorld(canvas, slots) {
 
   // Planet: icosphere shaped by the terrain (hills, river bed), smooth normals, soft per-vertex colour
   // patches painted by the seasons module. noise/noise2 are 0..1 and roughly uniform; bank = near water.
-  const terrain = createTerrain(slots, R);
-  const planetGeo = new THREE.IcosahedronGeometry(R, 5);
-  const pPos = planetGeo.attributes.position;
-  const vCount = pPos.count;
-  // First three waves: broad colour patches; last three: small meadows (accent flowers / leaves).
-  const waves = Array.from({ length: 6 }, (_, i) => ({ d: new THREE.Vector3().randomDirection(), f: i < 3 ? 2.2 + Math.random() * 2.6 : 7 + Math.random() * 4, ph: Math.random() * 6.28 }));
-  const field = (p, from) => {
-    let s = 0;
-    for (let w = from; w < from + 3; w++) s += Math.sin(p.dot(waves[w].d) * waves[w].f + waves[w].ph);
-    return s;
+  // Built per planet (config PLANETS: relief, river); buildLand() replaces the previous planet's land.
+  const groundUni = {
+    uRockA: { value: new THREE.Color() }, uRockB: { value: new THREE.Color() }, uCap: { value: new THREE.Color() }, uGrain: { value: 1 },
+    uStyle: { value: 0 }, uTime: { value: 0 },
   };
-  const rank = (raw) => { // map raw values to their percentile → uniform 0..1
-    const idx = Array.from(raw.keys()).sort((a, b) => raw[a] - raw[b]);
-    const out = new Float32Array(raw.length);
-    idx.forEach((v, i) => { out[v] = i / (raw.length - 1); });
-    return out;
-  };
-  const raw1 = new Float32Array(vCount);
-  const raw2 = new Float32Array(vCount);
-  const bank = new Float32Array(vCount);
-  const heightArr = new Float32Array(vCount);
-  const cacheT = new Map();
-  const smp = {};
-  for (let i = 0; i < vCount; i++) {
-    v1.fromBufferAttribute(pPos, i).normalize();
-    const key = `${v1.x.toFixed(4)},${v1.y.toFixed(4)},${v1.z.toFixed(4)}`;
-    let t = cacheT.get(key);
-    if (!t) { terrain.sample(v1, smp); t = { h: smp.height, b: smp.bank, key }; cacheT.set(key, t); }
-    raw1[i] = field(v1, 0);
-    raw2[i] = field(v1, 3);
-    bank[i] = t.b;
-    heightArr[i] = t.h;
-    v1.multiplyScalar(R + t.h);
-    pPos.setXYZ(i, v1.x, v1.y, v1.z);
-  }
-  // Smooth normals: average the face normals of every face sharing a position.
-  {
-    const acc = new Map();
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-    const keys = new Array(vCount);
+  const lotUni = { uStyle: groundUni.uStyle }; // shared: the pads follow the planet's look
+  const planetMat = patchSurface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground', 1, { terrain: R, uniforms: groundUni });
+  let terrain = null;
+  let planet = null;
+  let planetFaces = null;
+  let water = null;
+  let landId = 'earth';
+  let lots = null;
+  let coins = null;
+  const disposeTree = (obj) => obj.traverse((o) => {
+    o.geometry?.dispose();
+    if (o.material && o.material !== planetMat) [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); });
+  });
+  function buildLand(def) {
+    if (planet) { pivot.remove(planet, water.mesh); disposeTree(planet); disposeTree(water.mesh); }
+    landId = LAND[def.id] ? def.id : 'earth';
+    const L = LAND[landId];
+    groundUni.uRockA.value.setRGB(...L.rockA);
+    groundUni.uRockB.value.setRGB(...L.rockB);
+    groundUni.uCap.value.setRGB(...L.cap);
+    groundUni.uGrain.value = L.grain;
+    groundUni.uStyle.value = Math.max(0, STYLE.indexOf(landId));
+    lots?.material.color.set(L.lot);
+    coins?.material.color.set(L.coin);
+    coins?.material.emissive.set(L.coinGlow);
+    terrain = createTerrain(slots, R, def);
+    const planetGeo = new THREE.IcosahedronGeometry(R, 40); // ~34k faces: enough to carry hills, peaks and the river bed
+    const pPos = planetGeo.attributes.position;
+    const vCount = pPos.count;
+    // First three waves: broad colour patches; last three: small meadows (accent flowers / leaves).
+    const waves = Array.from({ length: 6 }, (_, i) => ({ d: new THREE.Vector3().randomDirection(), f: i < 3 ? 2.2 + Math.random() * 2.6 : 7 + Math.random() * 4, ph: Math.random() * 6.28 }));
+    const field = (p, from) => {
+      let s = 0;
+      for (let w = from; w < from + 3; w++) s += Math.sin(p.dot(waves[w].d) * waves[w].f + waves[w].ph);
+      return s;
+    };
+    const rank = (raw) => { // map raw values to their percentile → uniform 0..1
+      const idx = Array.from(raw.keys()).sort((a, b) => raw[a] - raw[b]);
+      const out = new Float32Array(raw.length);
+      idx.forEach((v, i) => { out[v] = i / (raw.length - 1); });
+      return out;
+    };
+    const raw1 = new Float32Array(vCount);
+    const raw2 = new Float32Array(vCount);
+    const bank = new Float32Array(vCount);
+    const heightArr = new Float32Array(vCount);
+    const dirs = new Float32Array(vCount * 3);   // unit direction per vertex (cloud bands, spots)
+    const cacheT = new Map();
+    const smp = {};
     for (let i = 0; i < vCount; i++) {
       v1.fromBufferAttribute(pPos, i).normalize();
-      keys[i] = `${v1.x.toFixed(3)},${v1.y.toFixed(3)},${v1.z.toFixed(3)}`;
+      const key = `${v1.x.toFixed(4)},${v1.y.toFixed(4)},${v1.z.toFixed(4)}`;
+      let t = cacheT.get(key);
+      if (!t) { terrain.sample(v1, smp); t = { h: smp.height, b: smp.bank, key }; cacheT.set(key, t); }
+      raw1[i] = field(v1, 0);
+      raw2[i] = field(v1, 3);
+      dirs[i * 3] = v1.x; dirs[i * 3 + 1] = v1.y; dirs[i * 3 + 2] = v1.z;
+      bank[i] = t.b;
+      heightArr[i] = t.h;
+      v1.multiplyScalar(R + t.h);
+      pPos.setXYZ(i, v1.x, v1.y, v1.z);
     }
-    for (let i = 0; i < vCount; i += 3) {
-      a.fromBufferAttribute(pPos, i); b.fromBufferAttribute(pPos, i + 1); c.fromBufferAttribute(pPos, i + 2);
-      const fn = c.sub(b).cross(a.sub(b)); // area-weighted
-      for (let k = 0; k < 3; k++) {
-        let s = acc.get(keys[i + k]);
-        if (!s) acc.set(keys[i + k], (s = new THREE.Vector3()));
-        s.add(fn);
+    // Smooth normals: average the face normals of every face sharing a position.
+    {
+      const acc = new Map();
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      const keys = new Array(vCount);
+      for (let i = 0; i < vCount; i++) {
+        v1.fromBufferAttribute(pPos, i).normalize();
+        keys[i] = `${v1.x.toFixed(3)},${v1.y.toFixed(3)},${v1.z.toFixed(3)}`;
+      }
+      for (let i = 0; i < vCount; i += 3) {
+        a.fromBufferAttribute(pPos, i); b.fromBufferAttribute(pPos, i + 1); c.fromBufferAttribute(pPos, i + 2);
+        const fn = c.sub(b).cross(a.sub(b)); // area-weighted
+        for (let k = 0; k < 3; k++) {
+          let s = acc.get(keys[i + k]);
+          if (!s) acc.set(keys[i + k], (s = new THREE.Vector3()));
+          s.add(fn);
+        }
+      }
+      const nor = planetGeo.attributes.normal;
+      for (let i = 0; i < vCount; i++) {
+        const s = acc.get(keys[i]);
+        v1.copy(s).normalize();
+        nor.setXYZ(i, v1.x, v1.y, v1.z);
       }
     }
-    const nor = planetGeo.attributes.normal;
-    for (let i = 0; i < vCount; i++) {
-      const s = acc.get(keys[i]);
-      v1.copy(s).normalize();
-      nor.setXYZ(i, v1.x, v1.y, v1.z);
-    }
+    planetGeo.computeBoundingSphere();
+    planetGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vCount * 3).fill(0.6), 3));
+    planet = new THREE.Mesh(planetGeo, planetMat);
+    planet.receiveShadow = true;
+    pivot.add(planet);
+    planetFaces = { count: vCount, noise: rank(raw1), noise2: rank(raw2), bank, height: heightArr, dir: dirs, attr: planetGeo.attributes.color };
+
+    // River and ponds (a dry canyon or no bed at all: no water).
+    water = createWater(R, terrain);
+    const wk = def.river?.water ?? 'river';
+    water.mesh.visible = wk === 'river' || wk === 'ice';
+    pivot.add(water.mesh);
   }
-  planetGeo.computeBoundingSphere();
-  planetGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vCount * 3).fill(0.6), 3));
-  const planetMat = patchSurface(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground');
-  const planet = new THREE.Mesh(planetGeo, planetMat);
-  planet.receiveShadow = true;
-  pivot.add(planet);
-  const planetFaces = { count: vCount, noise: rank(raw1), noise2: rank(raw2), bank, height: heightArr, attr: planetGeo.attributes.color };
+  buildLand(planetDef);
 
   // Per-slot frames: orientation that maps +y to the slot normal, with a fixed twist.
   const frames = slots.map((s) => {
@@ -132,7 +185,7 @@ export function createWorld(canvas, slots) {
 
   // Lots: a dirt pad under every slot hides the planet's flat facets.
   const lotGeo = new THREE.CylinderGeometry(1.0, 1.08, 0.24, 32);
-  const lots = new THREE.InstancedMesh(lotGeo, patchSurface(new THREE.MeshLambertMaterial({ color: '#d8c79c' }), 'ground', 2.2), slots.length);
+  lots = new THREE.InstancedMesh(lotGeo, patchSurface(new THREE.MeshLambertMaterial({ color: LAND[landId].lot }), 'ground', 2.2, { lot: true, uniforms: lotUni }), slots.length);
   const markerGeo = new THREE.TorusGeometry(0.78, 0.07, 10, 48).rotateX(Math.PI / 2);
   const markers = new THREE.InstancedMesh(markerGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75 }), slots.length);
   const m4 = new THREE.Matrix4();
@@ -143,10 +196,6 @@ export function createWorld(canvas, slots) {
   }
   lots.receiveShadow = true;
   pivot.add(lots, markers);
-
-  // River and ponds.
-  const water = createWater(R, terrain);
-  pivot.add(water.mesh);
 
   // Highlight ring for the selected / suggested slot.
   const ringMat = new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.9, depthWrite: false });
@@ -175,31 +224,35 @@ export function createWorld(canvas, slots) {
       if (view) { pivot.remove(view.group); views[i] = null; }
       return;
     }
-    const key = b.t + b.v;
+    const key = b.t + b.v + landId;
     if (!view || view.key !== key) {
       if (view) pivot.remove(view.group);
-      const g = buildingGeometry(b.t, b.v);
       const group = new THREE.Group();
       const inner = new THREE.Group();
-      const bodyMesh = new THREE.Mesh(g.body, bodyMat);
-      bodyMesh.castShadow = bodyMesh.receiveShadow = true;
-      inner.add(bodyMesh);
-      if (g.roof) { const rm = new THREE.Mesh(g.roof, roofMat); rm.castShadow = rm.receiveShadow = true; inner.add(rm); }
       // Own glow material per building: windows light up when this side of the planet faces away from the sun.
-      const glow = g.glow ? patchSurface(glowMat.clone()) : null;
-      if (glow) inner.add(new THREE.Mesh(g.glow, glow));
+      const glow = patchSurface(glowMat.clone());
       const badge = new THREE.Mesh(levelGeometry(1), badgeMat);
       group.add(inner, badge);
       placeOnSlot(group, i, 0.06);
       pivot.add(group);
-      view = views[i] = { key, type: b.t, group, inner, badge, glow, level: 0, spec: 0, flag: null, pop: animate ? 0 : 1, smoke: Math.random() };
+      view = views[i] = { key, type: b.t, group, inner, badge, glow, parts: [], level: 0, spec: 0, flag: null, pop: animate ? 0 : 1, smoke: Math.random() };
     }
-    if (view.level !== b.l) {
+    if (view.level !== b.l || view.land !== landId) {
+      view.land = landId;
       if (animate && view.level) view.pop = 0;
+      // Each level has its own model: the building grows extensions and details as it is upgraded.
+      for (const m of view.parts) view.inner.remove(m);
+      const g = buildingGeometry(b.t, b.v, b.l, landId);
+      const bodyMesh = new THREE.Mesh(g.body, bodyMat);
+      bodyMesh.castShadow = bodyMesh.receiveShadow = true;
+      view.parts = [bodyMesh];
+      if (g.roof) { const rm = new THREE.Mesh(g.roof, roofMat); rm.castShadow = rm.receiveShadow = true; view.parts.push(rm); }
+      if (g.glow) view.parts.push(new THREE.Mesh(g.glow, view.glow));
+      view.inner.add(...view.parts);
       view.level = b.l;
       view.badge.geometry = levelGeometry(b.l);
-      view.badge.position.set(0, b.l >= 5 ? 2.3 : 0, 0);
       view.baseScale = 1.3 * (1 + 0.07 * (b.l - 1));
+      view.badge.position.set(0, b.l >= 5 ? Math.max(2.3, g.top * view.baseScale + 0.45) : 0, 0);
     }
     const spec = b.s || 0;
     if (view.spec !== spec) {
@@ -238,7 +291,7 @@ export function createWorld(canvas, slots) {
   // Coin particles (one instanced draw call).
   const COINS = 48;
   const coinGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20).rotateX(Math.PI / 2);
-  const coins = new THREE.InstancedMesh(coinGeo, new THREE.MeshLambertMaterial({ color: '#ffc928', emissive: '#d08a00' }), COINS);
+  coins = new THREE.InstancedMesh(coinGeo, new THREE.MeshLambertMaterial({ color: LAND[landId].coin, emissive: LAND[landId].coinGlow }), COINS);
   coins.frustumCulled = false;
   const coinData = Array.from({ length: COINS }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), n: new THREE.Vector3(), spin: 0 }));
   let coinNext = 0;
@@ -316,7 +369,7 @@ export function createWorld(canvas, slots) {
   function updateSmoke(dt) {
     for (let i = 0; i < views.length; i++) {
       const v = views[i];
-      if (!v || v.type !== 'factory' || v.pop < 1) continue;
+      if (!v || v.type !== 'factory' || v.pop < 1 || landId !== 'earth') continue; // chimneys: Earth's factory only
       v.smoke += dt * (1.6 + v.level * 0.3);
       if (v.smoke >= 1) { v.smoke -= 1; emitSmoke(v, i, Math.random() < 0.6 ? 0 : 1); }
     }
@@ -354,7 +407,7 @@ export function createWorld(canvas, slots) {
     width = canvas.clientWidth || window.innerWidth;
     height = canvas.clientHeight || window.innerHeight;
     renderer.setSize(width, height, false);
-    bloom?.setSize();
+    if (useBloom) bloom?.setSize();
     camera.aspect = width / height;
     updateCamera();
   }
@@ -395,6 +448,7 @@ export function createWorld(canvas, slots) {
   let time = 0;
   function render(dt, env) {
     time += dt;
+    groundUni.uTime.value = time;
     if (env) updateGlow(env.lightDir, env.day);
     water.update(time, env, camera);
     updateSmoke(dt);
@@ -415,18 +469,39 @@ export function createWorld(canvas, slots) {
       ring.scale.setScalar(base * (1 + (ringStrong ? 0.08 : 0.03) * p));
     }
     updateCoins(dt);
-    if (bloom) {
+    if (useBloom) {
+      if (!bloom) { bloom = createBloom(renderer); bloom.setSize(); }
       if (env) bloom.strength = 1.15 - 0.5 * env.day; // glow reads stronger at night
       bloom.render(scene, camera);
     } else renderer.render(scene, camera);
+  }
+
+  // Quality level (config QUALITY): pixel ratio, shadow map size (0 = no shadows), bloom.
+  function setQuality(q) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
+    sun.castShadow = q.shadow > 0; // the shadow-light count is part of the program key: materials recompile
+    if (q.shadow > 0 && sun.shadow.mapSize.x !== q.shadow) {
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      sun.shadow.mapSize.set(q.shadow, q.shadow);
+    }
+    useBloom = q.bloom && !noBloom;
+    resize();
   }
 
   window.addEventListener('resize', resize);
   resize();
 
   return {
-    renderer, scene, camera, pivot, frames, planetFaces, roofMat, hemi, sun, moon, R, terrain, water,
-    syncBuilding, setRing, burstCoins, burstAt, slotScreen, focusQuaternion, render, resize,
+    renderer, scene, camera, pivot, frames, roofMat, hemi, sun, moon, R,
+    // Land of the current planet: replaced by buildLand(def), so read through the world each time.
+    get terrain() { return terrain; },
+    get water() { return water; },
+    get planetFaces() { return planetFaces; },
+    buildLand,
+    get landId() { return landId; },
+    updateCamera,       // back to the planet view (the galaxy view moves the camera itself)
+    syncBuilding, setRing, burstCoins, burstAt, slotScreen, focusQuaternion, render, resize, setQuality,
     get zoom() { return zoom; },
     setZoom(z) { zoom = THREE.MathUtils.clamp(z, ZOOM_MIN, ZOOM_MAX); updateCamera(); },
     get ringSlot() { return ringSlot; },

@@ -1,6 +1,6 @@
 // Soft bloom: the scene renders into an HDR target, only pixels brighter than `threshold`
 // (lit windows, lamps, sun, comet, gold) are blurred over a small mip chain and added back on top.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 
 const VERT = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 

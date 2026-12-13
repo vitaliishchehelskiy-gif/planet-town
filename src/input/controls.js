@@ -1,6 +1,6 @@
 // Planet rotation with inertia, tap detection, wheel/pinch zoom, keyboard, idle auto-rotation (TZ §10).
 // Numbers live in INPUT (balance/config.js).
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+import * as THREE from '../vendor/three.module.min.js';
 import { INPUT } from '../balance/config.js';
 
 const AX = new THREE.Vector3(1, 0, 0);
@@ -17,7 +17,8 @@ const KEYS = {
   Minus: [0, 0, 1], NumpadSubtract: [0, 0, 1],
 };
 
-export function createControls(el, world, { onTap, canAutoRotate, onInteract, onEscape, isPaused = () => false }) {
+// onRotate(ax, ay): optional override; returns true when it took the rotation (the galaxy view).
+export function createControls(el, world, { onTap, canAutoRotate, onInteract, onEscape, onRotate, isPaused = () => false }) {
   const pointers = new Map();
   const held = new Set(); // codes from KEYS currently pressed
   let drag = null;       // { x, y, sx, sy, moved, t }
@@ -28,6 +29,7 @@ export function createControls(el, world, { onTap, canAutoRotate, onInteract, on
   let focus = null;      // target quaternion while auto-focusing a slot
 
   function rotate(ax, ay) {
+    if (onRotate?.(ax, ay)) return;
     world.pivot.quaternion.premultiply(q.setFromAxisAngle(AY, ax));
     world.pivot.quaternion.premultiply(q.setFromAxisAngle(AX, ay));
   }

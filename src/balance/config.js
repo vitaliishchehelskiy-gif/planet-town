@@ -1,11 +1,25 @@
 // All balance numbers in one place (TZ §4). Tune here after playtests.
-import { specDesc, t } from '../i18n.js';
+import { getTheme, specDesc, t } from '../i18n.js';
 
 // Debug panel (~ key or triple tap in the top-left corner) and window.__game. Must be false in the published build.
 export const DEBUG_MODE = false;
 
 export const FRAME = Object.freeze({
   maxDt: 0.05,            // frame step cap, s: a long stall never jumps the simulation
+});
+
+// Render quality levels, switched at runtime (auto-lowered when FPS drops; never raised back automatically).
+// pixelRatio: cap on devicePixelRatio; shadow: shadow map size (0 = off); grass/particles: share of instances
+// drawn; cloudSort: re-sort cloud puffs every N frames; life: share of vehicles and residents (0 = none).
+export const QUALITY = Object.freeze({
+  levels: Object.freeze(['high', 'medium', 'low']),
+  high:   Object.freeze({ pixelRatio: 2,   shadow: 2048, bloom: true,  grass: 1,   particles: 1,   cloudSort: 2, life: 1 }),
+  medium: Object.freeze({ pixelRatio: 1.5, shadow: 1024, bloom: true,  grass: 0.5, particles: 0.6, cloudSort: 4, life: 0.6 }),
+  low:    Object.freeze({ pixelRatio: 1,   shadow: 0,    bloom: false, grass: 0,   particles: 0.4, cloudSort: 8, life: 0 }),
+  minFps: 45,             // average below this over one window → one level down
+  windowSec: 3,           // FPS averaging window
+  warmupSec: 4,           // ignore the first seconds after start/resume (shader compiles, loading)
+  stallSec: 0.25,         // a frame longer than this is a stall, not render load: the window restarts
 });
 
 export const INPUT = Object.freeze({
@@ -28,12 +42,25 @@ const text = (o, fields) => {
   return o;
 };
 
+// Every planet has its own civilisation: the five economic roles (house … factory) look, are called and are
+// drawn differently per planet (names: i18n 'b.<type>' on Earth, 'b.<planet>.<type>' elsewhere; models:
+// render/models.js). The theme is the home planet (i18n setTheme).
+export const PLANET_ICONS = Object.freeze({
+  earth:   { house: '🏠', farm: '🌾', park: '🌳', shop: '🏪', factory: '🏭' },
+  mars:    { house: '⛺', farm: '🌱', park: '🌵', shop: '🚀', factory: '⛏️' },
+  jupiter: { house: '🎈', farm: '🌀', park: '☁️', shop: '🛸', factory: '⚡' },
+  pluto:   { house: '🧊', farm: '🍄', park: '❄️', shop: '🔭', factory: '🔷' },
+});
+const building = (o) => text(o, {
+  name: () => t(getTheme() === 'earth' ? 'b.' + o.id : `b.${getTheme()}.${o.id}`),
+  icon: () => (PLANET_ICONS[getTheme()] || PLANET_ICONS.earth)[o.id],
+});
 export const BUILDINGS = Object.freeze({
-  house:   text({ id: 'house',   icon: '🏠', cost: 25,   income: 1,  unlock: 0,    season: 'autumn' }, { name: () => t('b.house') }),
-  farm:    text({ id: 'farm',    icon: '🌾', cost: 175,  income: 4,  unlock: 150,  season: 'spring' }, { name: () => t('b.farm') }),
-  park:    text({ id: 'park',    icon: '🌳', cost: 400,  income: 0,  unlock: 350,  season: null },     { name: () => t('b.park') }),
-  shop:    text({ id: 'shop',    icon: '🏪', cost: 1750, income: 14, unlock: 1500, season: 'summer' }, { name: () => t('b.shop') }),
-  factory: text({ id: 'factory', icon: '🏭', cost: 12500, income: 80, unlock: 10000, season: 'winter' }, { name: () => t('b.factory') }),
+  house:   building({ id: 'house',   cost: 25,   income: 1,  unlock: 0,    season: 'autumn' }),
+  farm:    building({ id: 'farm',    cost: 175,  income: 4,  unlock: 150,  season: 'spring' }),
+  park:    building({ id: 'park',    cost: 400,  income: 0,  unlock: 350,  season: null }),
+  shop:    building({ id: 'shop',    cost: 1750, income: 14, unlock: 1500, season: 'summer' }),
+  factory: building({ id: 'factory', cost: 12500, income: 80, unlock: 10000, season: 'winter' }),
 });
 
 export const BUILDING_ORDER = Object.freeze(['house', 'farm', 'park', 'shop', 'factory']);
@@ -58,9 +85,47 @@ export const WORLD = Object.freeze({
   neighborDist: 4.5,
 });
 
+// ---------- Stage 2: planets ----------
+// Played in order. A completed planet (every slot at max level) opens the flight to the next one: the town
+// starts over there, and every completed planet adds PLANET.incomeBonus to all income for good.
+// relief: seed (noise offset), roll / peaks (hill heights ×), craters (count); river: width ×, water:
+// 'river' (flowing water), 'ice' (frozen), 'dry' (an empty canyon), 'none' (no bed at all).
+// res: the planet's resource (the money of its civilisation, shown instead of 🪙). Colours, flora, sky,
+// vehicles and music live in render/*.js and audio/music.js, keyed by id.
+const planet = (id, icon, res, relief, river) => text({ id, icon, res, relief, river }, {
+  name: () => t('planet.' + id), resName: () => t('res.' + id), desc: () => t('pdesc.' + id),
+});
+export const PLANETS = Object.freeze([
+  planet('earth',   '🌍', '🪙', { seed: 0,   roll: 1,    peaks: 1 },                 { width: 1,   water: 'river' }),
+  planet('mars',    '🔴', '🪨', { seed: 71,  roll: 1.1,  peaks: 0.8, craters: 10 },  { width: 1.4, water: 'dry' }),
+  planet('jupiter', '🪐', '🔋', { seed: 113, roll: 0.45, peaks: 0 },                 { width: 1,   water: 'none' }),
+  planet('pluto',   '🧊', '💎', { seed: 37,  roll: 1.2,  peaks: 1.6, craters: 4 },   { width: 0.9, water: 'ice' }),
+]);
+export const PLANET = Object.freeze({
+  incomeBonus: 0.5,       // + to every income per completed planet (×1.5, ×2, ×2.5)
+  costMul: Object.freeze([1, 2, 3.5, 5]), // prices and unlock thresholds per planet: each next one takes longer
+  flightSec: 2.4,         // flight animation; the new land is built while the screen is covered
+});
+
+// ---------- Stage 3: life on the planet (render only, no effect on the economy) ----------
+// Roads join neighbouring buildings; vehicles and residents grow with the sum of building levels (max 24 × 5).
+export const LIFE = Object.freeze({
+  vehiclesPerLevel: 0.3,  // vehicles = round(level sum × this), only once there is a road
+  residentsPerLevel: 0.6,
+  maxVehicles: 30,
+  maxResidents: 60,
+  boatsPerLevel: 0.12,    // ocean planet: boats sail the river instead of driving
+  maxBoats: 12,
+});
+
 export const SEASONS = Object.freeze(['spring', 'summer', 'autumn', 'winter']);
 
-const season = (id, icon) => text({ icon }, { name: () => t('season.' + id), bonus: () => t('bonus.' + id) });
+// Bonus text names the planet's own building of that season.
+const seasonBonus = (id) => {
+  const b = Object.values(BUILDINGS).find((x) => x.season === id);
+  return `${b.icon} ${b.name} ×${ECONOMY.seasonMul}`;
+};
+const season = (id, icon) => text({ icon }, { name: () => t('season.' + id), bonus: () => seasonBonus(id) });
 export const SEASON_INFO = Object.freeze({
   spring: season('spring', '🌸'),
   summer: season('summer', '☀️'),
@@ -141,4 +206,4 @@ export const DAILY = Object.freeze({
   adMul: 2,
 });
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;   // v3: planets (pl, done)

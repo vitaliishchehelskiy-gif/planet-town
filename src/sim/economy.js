@@ -1,5 +1,5 @@
 // Economy rules (TZ §4.2, specialisations §9). Pure functions over the game state; no DOM, no three.
-import { BUILDINGS, BUILDING_ORDER, ECONOMY, SPECS, SPEC_LEVEL } from '../balance/config.js';
+import { BUILDINGS, BUILDING_ORDER, ECONOMY, PLANET, SPECS, SPEC_LEVEL } from '../balance/config.js';
 
 export function builtCount(state) {
   let n = 0;
@@ -7,9 +7,15 @@ export function builtCount(state) {
   return n;
 }
 
-// built: buildings already placed; same: how many of them are of this type.
-export function buildCost(type, built, same = 0) {
-  return Math.ceil(BUILDINGS[type].cost * Math.pow(ECONOMY.buildGrowth, built) * Math.pow(ECONOMY.typeGrowth, same) - 1e-9);
+// Prices and unlock thresholds on the current planet (config PLANET.costMul): each next planet costs more.
+export function costMul(state) {
+  const m = PLANET.costMul;
+  return m[Math.min(state.planet || 0, m.length - 1)];
+}
+
+// built: buildings already placed; same: how many of them are of this type; mul: costMul of the planet.
+export function buildCost(type, built, same = 0, mul = 1) {
+  return Math.ceil(BUILDINGS[type].cost * Math.pow(ECONOMY.buildGrowth, built) * Math.pow(ECONOMY.typeGrowth, same) * mul - 1e-9);
 }
 
 export function countOf(state, type) {
@@ -20,17 +26,22 @@ export function countOf(state, type) {
 
 // What the next building of this type costs in this town.
 export function buildPrice(state, type) {
-  return buildCost(type, builtCount(state), countOf(state, type));
+  return buildCost(type, builtCount(state), countOf(state, type), costMul(state));
 }
 
-// Cost to go from level L to L+1; Infinity at max level.
-export function upgradeCost(type, level) {
+// Cost to go from level L to L+1; Infinity at max level. mul: costMul of the planet.
+export function upgradeCost(type, level, mul = 1) {
   if (level >= ECONOMY.maxLevel) return Infinity;
-  return Math.ceil(BUILDINGS[type].cost * ECONOMY.upgradeBaseMul * Math.pow(ECONOMY.upgradeGrowth, level - 1));
+  return Math.ceil(BUILDINGS[type].cost * ECONOMY.upgradeBaseMul * Math.pow(ECONOMY.upgradeGrowth, level - 1) * mul);
+}
+
+// Coins to earn on this planet before the type can be built.
+export function unlockAt(state, type) {
+  return BUILDINGS[type].unlock * costMul(state);
 }
 
 export function isUnlocked(state, type) {
-  return state.earned >= BUILDINGS[type].unlock;
+  return state.earned >= unlockAt(state, type);
 }
 
 export function seasonMultiplier(type, season) {
@@ -78,7 +89,13 @@ export function buildingIncome(state, slots, slotId) {
     * ((sp && sp.mul) || 1)
     * (1 + parkBonus(state, slots, slotId))
     * seasonMultiplier(b.t, state.season)
-    * (state.boostMul || 1);
+    * (state.boostMul || 1)
+    * planetMultiplier(state);
+}
+
+// Permanent bonus from completed planets: 1 + incomeBonus per planet.
+export function planetMultiplier(state) {
+  return 1 + PLANET.incomeBonus * (state.done ? state.done.length : 0);
 }
 
 export function totalIncome(state, slots) {
@@ -125,7 +142,7 @@ export function canUpgrade(state, slotId) {
   if (!b) return 'empty';
   if (needsSpec(b)) return 'spec';         // also for old level-5 saves: pick a path first
   if (b.l >= ECONOMY.maxLevel) return 'max';
-  if (state.coins < upgradeCost(b.t, b.l)) return 'coins';
+  if (state.coins < upgradeCost(b.t, b.l, costMul(state))) return 'coins';
   return null;
 }
 
@@ -133,7 +150,7 @@ export function upgrade(state, slotId) {
   const err = canUpgrade(state, slotId);
   if (err) return err;
   const b = state.buildings[slotId];
-  state.coins -= upgradeCost(b.t, b.l);
+  state.coins -= upgradeCost(b.t, b.l, costMul(state));
   b.l++;
   return null;
 }

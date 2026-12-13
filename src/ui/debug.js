@@ -1,5 +1,6 @@
 // Hidden debug panel (only with DEBUG_MODE): ~ key on PC, triple tap in the top-left corner on a phone.
 // actions: [{ label, run }] — run() may return a short status text shown under the buttons.
+// setInfo(text) shows a live line above the buttons.
 const CORNER_PX = 80;
 const TRIPLE_MS = 600;
 
@@ -42,7 +43,9 @@ export function createDebug(actions) {
     b.addEventListener('click', () => { status.textContent = a.run() || '✓ ' + a.label; });
     grid.append(b);
   }
-  box.append(head, grid, status);
+  const info = document.createElement('div');
+  info.className = 'dbg-status';
+  box.append(head, info, grid, status);
   // Taps inside the panel must not reach the planet.
   for (const ev of ['pointerdown', 'pointerup', 'wheel']) box.addEventListener(ev, (e) => e.stopPropagation());
   document.body.append(box);
@@ -65,5 +68,10 @@ export function createDebug(actions) {
     if (taps.length >= 3) { taps = []; toggle(); }
   }, true);
 
-  return { toggle };
+  // Live line above the buttons (FPS, quality level); written only while the panel is open.
+  function setInfo(text) {
+    if (!box.hidden && info.textContent !== text) info.textContent = text;
+  }
+
+  return { toggle, setInfo };
 }
