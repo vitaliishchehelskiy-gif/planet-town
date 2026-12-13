@@ -236,9 +236,36 @@
       .gx-label:hover { background: rgba(60, 40, 140, 0.8) !important; }
     }
 
+    /* ---------- devices ---------- */
+    .round.full-btn { font-size: 22px; }
+    .hint { width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; white-space: normal; text-align: center; }
+    /* Touch-only screens: pinch zooms, so the +/− buttons only take room. */
+    @media (hover: none) and (pointer: coarse) {
+      .round.zoom-btn { display: none; }
+    }
+    /* Narrow phones: slimmer top cards. */
+    @media (max-width: 380px) {
+      .coins { font-size: 22px; }
+      .coin-ico { font-size: 26px; }
+      .season { min-width: 0; padding: 6px 10px; }
+      .season-name { font-size: 15px; }
+      .hint { font-size: 16px; padding: 10px 16px; }
+    }
     @media (orientation: landscape) and (max-height: 500px) {
       .panel { width: min(520px, 60%); }
       .bcard { min-height: 96px; }
+      /* Short landscape phones: smaller side buttons, they start right under the season card. */
+      .round { width: 42px; height: 42px; font-size: 21px; }
+      .side { top: calc(100px + env(safe-area-inset-top)); gap: 8px; }
+      .season-clock, .season .bar { display: none; }
+      .hint { bottom: calc(14px + env(safe-area-inset-bottom)); }
+    }
+    /* Big desktop screens: a slightly larger HUD. */
+    @media (min-width: 1600px) and (min-height: 900px) and (pointer: fine) {
+      .round { width: 54px; height: 54px; font-size: 27px; }
+      .coins { font-size: 30px; }
+      .season-name { font-size: 18px; }
+      .panel { width: min(640px, calc(100% - 20px)); }
     }
   </style>
 </head>

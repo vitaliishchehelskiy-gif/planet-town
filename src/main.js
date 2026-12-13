@@ -73,7 +73,16 @@ function applyQuality(level) {
   life.setQuality(q);
   fps.warm = QUALITY.warmupSec; // a level change recompiles shaders: do not judge those frames
 }
-applyQuality(forcedQuality || state.quality);
+// First launch: start at a level that fits the device instead of always 'high' and stuttering down from it.
+function deviceQuality() {
+  const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const cores = navigator.hardwareConcurrency || 4;
+  const mem = navigator.deviceMemory || 4;
+  if (touch) return cores <= 4 || mem <= 3 ? 'low' : 'medium';
+  return cores <= 2 || mem <= 2 ? 'medium' : 'high';
+}
+let manualQuality = false;   // picked with the ⚙️ button: no more automatic lowering this session
+applyQuality(forcedQuality || (state.lastSeen ? state.quality : deviceQuality()));
 
 // Average FPS over a window; one level down when it stays below QUALITY.minFps (never back up).
 function trackFps(rawDt) {
@@ -87,7 +96,7 @@ function trackFps(rawDt) {
   fps.value = fps.n / fps.t;
   fps.t = fps.n = 0;
   const i = QUALITY.levels.indexOf(state.quality);
-  if (!forcedQuality && fps.value < QUALITY.minFps && i < QUALITY.levels.length - 1) {
+  if (!forcedQuality && !manualQuality && fps.value < QUALITY.minFps && i < QUALITY.levels.length - 1) {
     platform.logWarning(`fps ${fps.value.toFixed(1)}: quality ${state.quality} → ${QUALITY.levels[i + 1]}`);
     applyQuality(QUALITY.levels[i + 1]);
     save();
@@ -124,7 +133,21 @@ const hud = createHud(document.getElementById('hud'), {
   onGalaxySelect: (p) => galaxySelect(p),
   onGalaxyAction: () => galaxyAction(),
   onBeta: () => openBeta(),
+  onQuality: () => {
+    const L = QUALITY.levels;
+    manualQuality = true;
+    applyQuality(L[(L.indexOf(state.quality) + 1) % L.length]);
+    hud.toast(t('quality.toast', { q: t('quality.' + state.quality) }));
+    save();
+  },
+  onFullscreen: () => {
+    const d = document;
+    (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {});
+  },
 });
+// Playables runs inside YouTube's own player: no fullscreen button of ours there.
+if (inPlayables || !document.fullscreenEnabled) hud.hideFullscreen();
+else window.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) hud.onFullscreenKey(); });
 hud.setSound(state.sound);
 // Playables: no overall mute button in the game; YouTube's own mute is the only master switch.
 if (inPlayables) { hud.hideSound(); sfx.setEnabled(true); }

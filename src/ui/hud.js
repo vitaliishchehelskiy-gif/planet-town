@@ -51,8 +51,8 @@ export function createHud(root, actions) {
     side.append(b);
     return b;
   };
-  btn('+', t('hud.zoomIn'), () => actions.onZoom(0.85));
-  btn('−', t('hud.zoomOut'), () => actions.onZoom(1 / 0.85)).classList.add('gap-after');
+  btn('+', t('hud.zoomIn'), () => actions.onZoom(0.85)).classList.add('zoom-btn');
+  btn('−', t('hud.zoomOut'), () => actions.onZoom(1 / 0.85)).classList.add('zoom-btn', 'gap-after');
   const soundBtn = btn('🔊', t('hud.sound'), () => actions.onSound());
   const questBtn = btn('📜', t('hud.quests'), () => actions.onQuests());
   const questDot = h('span', 'dot');
@@ -66,6 +66,9 @@ export function createHud(root, actions) {
   btn('🌌', t('hud.map'), () => actions.onPlanets()).classList.add('map');
   const betaBtn = btn('🧪', t('hud.beta'), () => actions.onBeta());
   betaBtn.classList.add('beta-btn');
+  btn('⚙️', t('hud.quality'), () => actions.onQuality());
+  const fullBtn = btn('⛶', t('hud.fullscreen'), () => actions.onFullscreen());
+  fullBtn.classList.add('full-btn');
 
   // Visiting a completed planet: its name and the way home, where the build panel usually is.
   const visit = h('div', 'card visit hidden');
@@ -225,6 +228,8 @@ export function createHud(root, actions) {
       seasonFill.style.width = (progress * 100).toFixed(1) + '%';
     },
     hideSound() { soundBtn.remove(); },
+    hideFullscreen() { fullBtn.remove(); },
+    onFullscreenKey() { if (fullBtn.isConnected) actions.onFullscreen(); },
     setSound(on) {
       soundBtn.textContent = on ? '🔊' : '🔇';
     },
