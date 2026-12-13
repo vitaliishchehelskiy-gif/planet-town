@@ -1,9 +1,9 @@
 // Achievements with badges (TZ §9). Checked against the state; unlocked ids are kept in state.ach.
-import { BUILDING_ORDER, ECONOMY, WORLD } from '../balance/config.js';
+import { BASE_TYPES, ECONOMY, WORLD } from '../balance/config.js';
 import { builtCount, maxLevel } from './economy.js';
 import { t } from '../i18n.js';
 
-const types = (s) => new Set(s.buildings.filter(Boolean).map((b) => b.t)).size;
+const types = (s) => BASE_TYPES.filter((t) => s.buildings.some((b) => b && b.t === t)).length;
 const specs = (s) => s.buildings.filter((b) => b && b.s).length;
 // The end of progression: every slot built and at the top level.
 export const isComplete = (s) => s.buildings.every((b) => b && b.l >= ECONOMY.maxLevel);
@@ -19,7 +19,7 @@ export const ACHIEVEMENTS = Object.freeze([
   { id: 'first',    icon: '🏠', test: (s) => builtCount(s) >= 1 },
   { id: 'town10',   icon: '🏘️', test: (s) => builtCount(s) >= 10 },
   { id: 'full',     icon: '🌍', test: (s) => builtCount(s) >= WORLD.slotCount },
-  { id: 'alltypes', icon: '🧩', test: (s) => types(s) >= BUILDING_ORDER.length },
+  { id: 'alltypes', icon: '🧩', test: (s) => types(s) >= BASE_TYPES.length },
   { id: 'lvl5',     icon: '⭐', test: (s) => maxLevel(s) >= 5 },
   { id: 'spec',     icon: '✨', test: (s) => specs(s) >= 1 },
   { id: 'comet1',   icon: '☄️', test: (s) => s.stats.comets >= 1 },

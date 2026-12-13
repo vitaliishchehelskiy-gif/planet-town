@@ -1,5 +1,5 @@
 // Game state and versioned (de)serialisation (TZ §13).
-import { BUILDINGS, BUILDING_ORDER, ECONOMY, PLANETS, QUALITY, SAVE_VERSION, WORLD, SEASONS, SPECS } from '../balance/config.js';
+import { BUILDINGS, BUILDING_ORDER, ECONOMY, PLANETS, QUALITY, SAVE_VERSION, SKINS, TECH, WORLD, SEASONS, SPECS } from '../balance/config.js';
 import { QUEST_KINDS } from './quests.js';
 
 export function createState() {
@@ -25,7 +25,12 @@ export function createState() {
     questSeq: 0,
     daily: { last: -1, streak: 0 },   // local day number of the last gift, current streak
     ach: [],               // unlocked achievement ids
-    stats: { taps: 0, built: 0, upgrades: 0, comets: 0, seasons: 0, quests: 0, bestStreak: 0, builtBy: {} },
+    sci: 0,                // science (schools), spent on research
+    tech: [],              // researched tech ids (config TECH)
+    res: {},               // planet id → stock of its resource, mined by completed planets
+    skin: 'classic',       // building skin (config SKINS)
+    stats: { taps: 0, built: 0, upgrades: 0, comets: 0, seasons: 0, quests: 0, bestStreak: 0, builtBy: {},
+      earnedAll: 0, events: 0, residents: 0, disasters: 0, wonders: 0, sold: 0 },
   };
 }
 
@@ -70,6 +75,10 @@ export function serialize(state, now) {
     qs: state.questSeq,
     daily: state.daily,
     ach: state.ach,
+    sci: state.sci,
+    tech: state.tech,
+    res: state.res,
+    skin: state.skin,
   };
 }
 
@@ -133,5 +142,11 @@ export function deserialize(data) {
     s.daily.streak = int(data.daily.streak, 0, 0);
   }
   if (Array.isArray(data.ach)) s.ach = data.ach.filter((x) => typeof x === 'string').slice(0, 64);
+  s.sci = num(data.sci, 0, 0);
+  if (Array.isArray(data.tech)) s.tech = data.tech.filter((id) => TECH.some((x) => x.id === id));
+  if (data.res && typeof data.res === 'object') {
+    for (const p of PLANETS) if (Number.isFinite(data.res[p.id])) s.res[p.id] = Math.max(0, data.res[p.id]);
+  }
+  if (SKINS.some((x) => x.id === data.skin)) s.skin = data.skin;
   return s;
 }

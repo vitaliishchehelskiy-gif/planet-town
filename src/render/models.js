@@ -631,7 +631,300 @@ const PLUTO = {
   },
 };
 
-const MODEL_SETS = { earth: MODELS, mars: MARS, jupiter: JUPITER, pluto: PLUTO };
+// ---------- Venus: stone pagodas on stilts over hot plains, lemon groves under glass, lava parks ----------
+const LAVA = '#ff7a1a';
+const BASALT = '#4a3a32';
+const VENUS = {
+  house(k, v, l) {
+    const wall = ['#f6e2b8', '#ffd8a8', '#e8dcc8'][v % 3];
+    const roof = ['#c2462a', '#2f7a6a', '#7a3aa8'][v % 3];
+    for (const [x, z] of [[-0.35, -0.3], [0.35, -0.3], [-0.35, 0.3], [0.35, 0.3]]) k.cyl(0.05, 0.06, 0.3, 8, BASALT, { x, y: 0.15, z, surf: 'stone' });
+    k.box(0.9, 0.08, 0.8, BASALT, { y: 0.32, surf: 'stone' })
+      .box(0.74, 0.44, 0.64, wall, { y: 0.58, surf: 'plaster' })
+      .cone(0.72, 0.3, 4, roof, { y: 0.95, ry: PI / 4, roof: true, surf: 'tile' })
+      .box(0.2, 0.18, 0.03, GLOW, { y: 0.58, z: 0.33, glow: true });
+    if (l >= 2) k.box(0.5, 0.3, 0.42, wall, { y: 1.2, surf: 'plaster' }).cone(0.5, 0.24, 4, roof, { y: 1.48, ry: PI / 4, roof: true, surf: 'tile' });
+    if (l >= 3) for (const x of [-0.5, 0.5]) k.cyl(0.02, 0.02, 0.5, 6, DARK, { x, y: 0.25, z: 0.6, surf: 'metal' }).sphere(0.06, GLOW, { x, y: 0.52, z: 0.6, glow: true });
+    if (l >= 4) k.box(0.14, 0.12, 0.03, GLOW, { y: 1.2, z: 0.22, glow: true }).cyl(0.03, 0.03, 0.3, 6, GOLD, { y: 1.72, surf: 'metal' });
+    if (l >= 5) k.box(1.0, 0.04, 0.9, '#d9b26a', { y: 0.04, surf: 'stone' }).sphere(0.07, GOLD, { y: 1.9, surf: 'metal' });
+  },
+  farm(k, v, l) {
+    k.cyl(0.9, 0.92, 0.06, 24, BASALT, { y: 0.03, surf: 'stone' })
+      .sphere(0.62, '#fff4cc', { y: 0.06, sy: 0.75, roof: true, surf: 'glass' });
+    for (const [x, z, s] of [[-0.2, 0, 1], [0.25, 0.15, 0.8], [0.05, -0.3, 0.7]]) {
+      k.cyl(0.03, 0.04, 0.25 * s, 6, WOOD, { x, y: 0.12 * s + 0.06, z, surf: 'plank' }).sphere(0.15 * s, '#7ab648', { x, y: 0.32 * s + 0.06, z, surf: 'leaf' })
+        .sphere(0.04, '#ffe066', { x: x + 0.08, y: 0.3 * s + 0.06, z: z + 0.08 });
+    }
+    if (l >= 2) k.cyl(0.08, 0.08, 0.4, 10, STEEL, { x: 0.72, y: 0.2, z: -0.4, surf: 'metal' });
+    if (l >= 3) k.sphere(0.32, '#fff4cc', { x: -0.62, y: 0.04, z: 0.5, sy: 0.75, roof: true, surf: 'glass' });
+    if (l >= 4) k.box(0.3, 0.2, 0.3, '#e8dcc8', { x: 0.65, y: 0.1, z: 0.45, surf: 'plaster' }).box(0.16, 0.08, 0.02, GLOW, { x: 0.65, y: 0.12, z: 0.61, glow: true });
+    if (l >= 5) k.sphere(0.08, GLOW, { y: 0.56, glow: true });
+  },
+  park(k, v, l) {
+    k.cyl(1.0, 1.02, 0.06, 28, '#6a4a32', { y: 0.03, roof: true, surf: 'stone' })
+      .cone(0.45, 0.55, 14, BASALT, { x: 0.25, y: 0.3, z: -0.2, surf: 'stone' })
+      .cyl(0.12, 0.16, 0.04, 12, LAVA, { x: 0.25, y: 0.56, z: -0.2, glow: true })
+      .cyl(0.06, 0.06, 0.62, 6, LAVA, { x: -0.25, y: 0.07, z: 0.3, rx: PI / 2, rz: 0.6, sx: 1.6, glow: true });
+    for (const [x, z] of [[-0.6, -0.3], [0.6, 0.4], [-0.1, 0.65]]) k.octa(0.1, '#ffd43b', { x, y: 0.16, z, sy: 1.8 });
+    if (l >= 2) k.cone(0.2, 0.3, 10, BASALT, { x: -0.55, y: 0.15, z: 0.4, surf: 'stone' });
+    if (l >= 3) k.cyl(0.02, 0.02, 0.5, 6, DARK, { x: 0.65, y: 0.25, z: -0.5, surf: 'metal' }).sphere(0.07, GLOW, { x: 0.65, y: 0.52, z: -0.5, glow: true });
+    if (l >= 4) k.box(0.5, 0.04, 0.14, '#c98b54', { x: -0.2, y: 0.25, z: -0.65, surf: 'plank' });
+    if (l >= 5) k.sphere(0.1, LAVA, { x: 0.25, y: 0.75, z: -0.2, glow: true });
+  },
+  shop(k, v, l) {
+    const col = ['#e03131', '#f08c00', '#7048e8'][v % 3];
+    k.cyl(0.8, 0.82, 0.08, 28, BASALT, { y: 0.04, surf: 'stone' })
+      .cyl(0.55, 0.62, 0.55, 20, '#fff4e6', { y: 0.35, surf: 'cloth' })
+      .cone(0.7, 0.5, 20, col, { y: 0.87, roof: true, surf: 'cloth' })
+      .box(0.24, 0.3, 0.03, GLOW, { y: 0.24, z: 0.6, glow: true });
+    if (l >= 2) k.cyl(0.01, 0.01, 0.4, 4, DARK, { y: 1.3 }).box(0.16, 0.1, 0.01, col, { x: 0.08, y: 1.42 });
+    if (l >= 3) k.cyl(0.28, 0.32, 0.3, 14, '#fff4e6', { x: 0.65, y: 0.19, z: 0.3, surf: 'cloth' }).cone(0.36, 0.26, 14, '#ffd43b', { x: 0.65, y: 0.47, z: 0.3, roof: true, surf: 'cloth' });
+    if (l >= 4) for (let i = 0; i < 5; i++) k.sphere(0.04, GLOW, { x: Math.cos(i * 1.26) * 0.68, y: 0.62, z: Math.sin(i * 1.26) * 0.68, glow: true });
+    if (l >= 5) k.box(0.6, 0.14, 0.04, GLOW, { y: 0.1, z: 0.75, glow: true });
+  },
+  factory(k, v, l) {
+    k.box(1.0, 0.5, 0.7, '#8a6a52', { x: -0.1, y: 0.25, z: -0.2, surf: 'brick' })
+      .cyl(0.1, 0.14, 1.1, 12, BASALT, { x: 0.45, y: 0.55, z: -0.4, surf: 'brick' })
+      .cyl(0.12, 0.12, 0.06, 12, LAVA, { x: 0.45, y: 1.1, z: -0.4, glow: true })
+      .box(0.4, 0.16, 0.03, GLOW, { x: -0.1, y: 0.25, z: 0.16, glow: true })
+      .cyl(0.25, 0.3, 0.12, 16, LAVA, { x: 0.3, y: 0.06, z: 0.45, glow: true });
+    if (l >= 2) k.cyl(0.07, 0.1, 0.8, 10, BASALT, { x: -0.55, y: 0.4, z: -0.45, surf: 'brick' });
+    if (l >= 3) k.box(0.1, 0.06, 0.8, DARK, { x: 0.1, y: 0.45, z: 0.15, rx: 0.4, surf: 'metal' });
+    if (l >= 4) k.cyl(0.18, 0.18, 0.5, 14, '#cfd5db', { x: -0.6, y: 0.25, z: 0.45, surf: 'metal' });
+    if (l >= 5) k.sphere(0.16, LAVA, { x: 0.3, y: 0.2, z: 0.45, glow: true });
+  },
+};
+
+// ---------- Saturn: ring-shaped homes on floating discs over pale clouds ----------
+const SATURN = {
+  house(k, v, l) {
+    const c = ['#e9d8ff', '#ffe8cc', '#d0ebff'][v % 3];
+    const d = platform(k, 0.7);
+    k.sphere(0.36, c, { y: d + 0.24, sy: 0.7, surf: 'plaster' })
+      .cyl(0.56, 0.56, 0.04, 28, '#b197fc', { y: d + 0.26, roof: true, surf: 'metal' })
+      .box(0.14, 0.14, 0.04, GLOW, { y: d + 0.2, z: 0.35, glow: true });
+    if (l >= 2) k.cyl(0.44, 0.44, 0.03, 28, '#ffd8a8', { y: d + 0.4, rz: 0.25, roof: true, surf: 'metal' });
+    if (l >= 3) k.sphere(0.18, c, { x: 0.5, y: d + 0.5, z: -0.3, sy: 0.7, surf: 'plaster' }).sphere(0.04, GLOW, { x: 0.5, y: d + 0.52, z: -0.12, glow: true });
+    if (l >= 4) k.cyl(0.012, 0.012, 0.4, 5, DARK, { y: d + 0.65 }).sphere(0.05, GLOW, { y: d + 0.87, glow: true });
+    if (l >= 5) k.cyl(0.62, 0.62, 0.03, 28, GOLD, { y: d + 0.18, rz: -0.3, roof: true, surf: 'metal' });
+  },
+  farm(k, v, l) {
+    const d = platform(k, 0.78);
+    for (const [x, z, s] of [[-0.25, 0, 1], [0.3, -0.2, 0.8], [0.15, 0.4, 0.6]]) {
+      k.sphere(0.22 * s, '#c5f6fa', { x, y: d + 0.25 * s, z, roof: true, surf: 'glass' }).sphere(0.08 * s, '#9775fa', { x, y: d + 0.25 * s, z, glow: true });
+    }
+    if (l >= 2) k.cyl(0.03, 0.03, 0.6, 6, DARK, { x: -0.55, y: d + 0.3, z: -0.4, surf: 'metal' });
+    if (l >= 3) k.sphere(0.16, '#c5f6fa', { x: -0.5, y: d + 0.2, z: 0.4, roof: true, surf: 'glass' });
+    if (l >= 4) k.cyl(0.1, 0.12, 0.5, 12, '#adb5bd', { x: 0.55, y: d + 0.25, z: 0.35, surf: 'metal' });
+    if (l >= 5) k.sphere(0.12, GLOW, { y: d + 0.75, glow: true });
+  },
+  park(k, v, l) {
+    const d = platform(k, 0.86);
+    k.cyl(0.8, 0.8, 0.04, 28, '#f3d9fa', { y: d, roof: true, surf: 'grass' });
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.26, r = 0.45;
+      k.cyl(0.03, 0.05, 0.3 + (i % 2) * 0.15, 6, '#ff8cc6', { x: Math.cos(a) * r, y: d + 0.15, z: Math.sin(a) * r, rz: 0.2 })
+        .sphere(0.07, '#ffd8f0', { x: Math.cos(a) * r, y: d + 0.34 + (i % 2) * 0.15, z: Math.sin(a) * r, surf: 'leaf' });
+    }
+    if (l >= 2) k.sphere(0.12, '#ffd8a8', { y: d + 0.9, surf: 'stone' });
+    if (l >= 3) k.cyl(0.22, 0.22, 0.02, 20, '#74c0fc', { y: d + 0.03 });
+    if (l >= 4) k.cyl(0.25, 0.25, 0.02, 24, GOLD, { y: d + 0.9, rx: 0.4, surf: 'metal' });
+    if (l >= 5) k.sphere(0.06, GLOW, { y: d + 0.9, glow: true });
+  },
+  shop(k, v, l) {
+    const col = ['#b197fc', '#ffa94d', '#63e6be'][v % 3];
+    const d = platform(k, 0.8);
+    k.cyl(0.4, 0.46, 0.4, 20, '#f8f0fc', { y: d + 0.2, surf: 'metal' })
+      .sphere(0.42, col, { y: d + 0.4, sy: 0.5, roof: true, surf: 'metal' })
+      .cyl(0.7, 0.7, 0.03, 32, col, { y: d + 0.42, roof: true, surf: 'metal' })
+      .box(0.2, 0.16, 0.03, GLOW, { y: d + 0.16, z: 0.45, glow: true });
+    if (l >= 2) k.box(0.14, 0.14, 0.14, '#c98b54', { x: 0.55, y: d + 0.07, z: 0.4, surf: 'plank' });
+    if (l >= 3) k.cyl(0.015, 0.015, 0.6, 6, DARK, { x: -0.5, y: d + 0.3, z: -0.4 }).sphere(0.05, GLOW, { x: -0.5, y: d + 0.62, z: -0.4, glow: true });
+    if (l >= 4) k.sphere(0.12, '#f1f3f5', { x: 0.5, y: d + 1.0, z: -0.3, sx: 2, roof: true, surf: 'cloth' });
+    if (l >= 5) k.cyl(0.55, 0.55, 0.02, 32, GLOW, { y: d + 0.62, glow: true });
+  },
+  factory(k, v, l) {
+    const d = platform(k, 0.82);
+    k.sphere(0.32, '#adb5bd', { y: d + 0.4, surf: 'metal' })
+      .cyl(0.6, 0.6, 0.05, 32, '#e599f7', { y: d + 0.4, rx: 0.4, surf: 'metal' })
+      .sphere(0.12, GLOW, { y: d + 0.75, glow: true });
+    for (let i = 0; i < 3; i++) { const a = i * 2.1; k.box(0.03, 0.4, 0.03, '#495057', { x: Math.cos(a) * 0.3, y: d + 0.2, z: Math.sin(a) * 0.3, surf: 'metal' }); }
+    if (l >= 2) k.cyl(0.1, 0.1, 0.36, 12, '#dee2e6', { x: 0.6, y: d + 0.18, z: 0.35, surf: 'metal' });
+    if (l >= 3) k.cyl(0.5, 0.5, 0.04, 32, '#ffd8a8', { y: d + 0.45, rx: -0.5, surf: 'metal' });
+    if (l >= 4) k.cyl(0.1, 0.1, 0.36, 12, '#dee2e6', { x: -0.6, y: d + 0.18, z: 0.35, surf: 'metal' });
+    if (l >= 5) k.sphere(0.2, GLOW, { y: d + 1.0, glow: true });
+  },
+};
+
+// ---------- Europa: pressure jars on the ice, squid farms in ice holes, shell gardens ----------
+const EUROPA = {
+  house(k, v, l) {
+    const c = ['#e3fafc', '#e7f5ff', '#f3f0ff'][v % 3];
+    k.cyl(0.5, 0.55, 0.62, 20, c, { y: 0.31, surf: 'metal' })
+      .sphere(0.5, '#a5d8ff', { y: 0.62, sy: 0.55, roof: true, surf: 'glass' })
+      .cyl(0.52, 0.52, 0.06, 20, '#1098ad', { y: 0.64, surf: 'metal' })
+      .box(0.2, 0.26, 0.04, GLOW, { y: 0.24, z: 0.53, glow: true });
+    portholes(k, 0.52, 1, 0, 0.42, 3, PI);
+    if (l >= 2) k.cyl(0.02, 0.02, 0.4, 6, DARK, { x: 0.5, y: 0.2, z: 0.55, surf: 'metal' }).sphere(0.05, GLOW, { x: 0.5, y: 0.42, z: 0.55, glow: true });
+    if (l >= 3) k.cyl(0.25, 0.28, 0.36, 16, c, { x: 0.7, y: 0.18, z: -0.35, surf: 'metal' }).sphere(0.25, '#a5d8ff', { x: 0.7, y: 0.36, z: -0.35, sy: 0.55, roof: true, surf: 'glass' });
+    if (l >= 4) k.cone(0.2, 0.09, 16, '#dee2e6', { x: -0.55, y: 0.6, z: -0.35, rx: PI - 0.6, surf: 'metal' });
+    if (l >= 5) for (let i = 0; i < 3; i++) crystal(k, -0.75 + i * 0.12, 0.5, 0.8 + i * 0.2, '#66d9e8');
+  },
+  farm(k, v, l) {
+    k.cyl(0.95, 0.98, 0.05, 28, '#dbe7f5', { y: 0.025, roof: true, surf: 'stone' })
+      .cyl(0.6, 0.6, 0.02, 28, '#1864ab', { y: 0.055, surf: 'glass' });
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.57 + 0.4;
+      k.cyl(0.02, 0.03, 0.35, 6, '#ff8cc6', { x: Math.cos(a) * 0.3, y: 0.2, z: Math.sin(a) * 0.3, rz: Math.cos(a) * 0.4, rx: -Math.sin(a) * 0.4, glow: true });
+    }
+    k.sphere(0.14, '#ff8cc6', { y: 0.32, sy: 1.3, glow: true });
+    if (l >= 2) k.box(0.4, 0.26, 0.34, '#e3fafc', { x: 0.6, y: 0.13, z: -0.5, surf: 'metal' });
+    if (l >= 3) k.cyl(0.25, 0.25, 0.02, 20, '#1864ab', { x: -0.6, y: 0.055, z: 0.45, surf: 'glass' });
+    if (l >= 4) k.cyl(0.03, 0.03, 0.7, 6, DARK, { x: -0.6, y: 0.35, z: -0.5, surf: 'metal' }).sphere(0.06, GLOW, { x: -0.6, y: 0.72, z: -0.5, glow: true });
+    if (l >= 5) k.sphere(0.2, '#c77dff', { y: 0.5, sy: 1.2, glow: true });
+  },
+  park(k, v, l) {
+    k.cyl(1.02, 1.04, 0.06, 32, '#e3f2fb', { y: 0.03, roof: true, surf: 'plain' });
+    const shell = (x, z, s, c) => k.sphere(0.2 * s, c, { x, y: 0.06, z, sy: 0.5, sx: 1.2, surf: 'stone' });
+    shell(0.35, -0.3, 1.4, '#ffd8e8');
+    shell(-0.4, 0.3, 1, '#fff0d8');
+    shell(0.1, 0.5, 0.8, '#e8e0ff');
+    crystal(k, -0.5, -0.4, 1.3, '#66d9e8');
+    if (l >= 2) crystal(k, 0.65, 0.2, 1, '#a5d8ff');
+    if (l >= 3) k.cyl(0.3, 0.3, 0.02, 24, '#1864ab', { x: -0.1, y: 0.065, z: -0.05, surf: 'glass' });
+    if (l >= 4) for (let i = 0; i < 5; i++) { const a = i * 1.26; k.sphere(0.035, GLOW, { x: -0.1 + Math.cos(a) * 0.35, y: 0.1, z: -0.05 + Math.sin(a) * 0.35, glow: true }); }
+    if (l >= 5) crystal(k, -0.1, -0.05, 2.4, '#e5dbff');
+  },
+  shop(k, v, l) {
+    const trim = ['#1098ad', '#f76707', '#5f3dc4'][v % 3];
+    k.box(0.9, 0.06, 0.6, '#8d96a0', { y: 0.03, surf: 'metal' })
+      .box(0.6, 0.4, 0.4, '#e3fafc', { x: -0.1, y: 0.26, surf: 'metal' })
+      .box(0.62, 0.06, 0.42, trim, { x: -0.1, y: 0.49, roof: true, surf: 'metal' })
+      .box(0.24, 0.16, 0.03, GLOW, { x: -0.1, y: 0.26, z: 0.21, glow: true })
+      .cyl(0.03, 0.03, 0.9, 6, DARK, { x: 0.4, y: 0.45, z: -0.1, surf: 'metal' })
+      .box(0.5, 0.03, 0.03, DARK, { x: 0.2, y: 0.88, z: -0.1, surf: 'metal' });
+    if (l >= 2) k.box(0.14, 0.14, 0.14, trim, { x: 0.55, y: 0.13, z: 0.4, surf: 'cloth' });
+    if (l >= 3) k.cyl(0.01, 0.01, 0.3, 4, DARK, { x: 0.0, y: 0.73, z: -0.1 }).box(0.06, 0.06, 0.06, '#ffd43b', { x: 0.0, y: 0.56, z: -0.1 });
+    if (l >= 4) k.box(0.4, 0.3, 0.3, '#e3fafc', { x: -0.55, y: 0.15, z: 0.45, surf: 'metal' });
+    if (l >= 5) k.box(0.6, 0.12, 0.04, GLOW, { y: 0.1, z: 0.62, glow: true });
+  },
+  factory(k, v, l) {
+    k.cyl(0.35, 0.4, 0.5, 18, '#ced4da', { x: -0.2, y: 0.25, z: -0.2, surf: 'metal' })
+      .cyl(0.08, 0.08, 1.1, 10, '#495057', { x: 0.35, y: 0.55, z: -0.3, surf: 'metal' })
+      .box(0.3, 0.12, 0.2, '#e0a030', { x: 0.35, y: 1.1, z: -0.3, surf: 'metal' })
+      .cyl(0.3, 0.3, 0.02, 20, '#1864ab', { x: 0.3, y: 0.02, z: 0.4, surf: 'glass' })
+      .box(0.24, 0.12, 0.03, GLOW, { x: -0.2, y: 0.25, z: 0.18, glow: true });
+    crystal(k, 0.65, 0.1, 1, '#66d9e8');
+    if (l >= 2) crystal(k, -0.65, 0.4, 0.8, '#a5d8ff');
+    if (l >= 3) k.cyl(0.2, 0.2, 0.4, 14, '#dee2e6', { x: -0.6, y: 0.2, z: -0.55, surf: 'metal' });
+    if (l >= 4) k.box(0.1, 0.05, 0.7, DARK, { x: 0.1, y: 0.4, z: 0.1, rx: 0.5, surf: 'metal' });
+    if (l >= 5) k.octa(0.2, GLOW, { x: -0.2, y: 0.8, z: -0.2, sy: 1.6, glow: true });
+  },
+};
+
+// ---------- civic buildings (stage 6): one design, the planet's palette and footing ----------
+// pal: walls, roof, trim; floating planets put everything on a sky platform.
+const CIVIC_PAL = {
+  earth:   ['#fff3d6', '#d9604f', '#4d7fc4'], mars:  ['#ece6dc', '#c2562e', '#f76707'],
+  jupiter: ['#fff4e6', '#4dabf7', '#ff922b'], pluto: ['#eef3fa', '#7048e8', '#1c7ed6'],
+  venus:   ['#f6e2b8', '#c2462a', '#7a3aa8'], saturn: ['#f8f0fc', '#b197fc', '#ffa94d'],
+  europa:  ['#e3fafc', '#1098ad', '#f76707'],
+};
+const FLOATING = new Set(['jupiter', 'saturn']);
+const footing = (k, planet, r = 0.82) => (FLOATING.has(planet) ? platform(k, r) : (k.box(r * 2.1, 0.08, r * 1.9, STONE, { y: 0.04, surf: 'stone' }), 0.08));
+
+const CIVIC = {
+  school(k, v, l, planet) {
+    const [w, r, tr] = CIVIC_PAL[planet] || CIVIC_PAL.earth;
+    const d = footing(k, planet);
+    k.box(1.2, 0.5, 0.6, w, { y: d + 0.25, z: -0.1, surf: 'plaster' })
+      .box(1.26, 0.06, 0.66, r, { y: d + 0.53, z: -0.1, roof: true, surf: 'tile' })
+      .box(0.3, 0.3, 0.3, w, { y: d + 0.71, z: -0.1, surf: 'plaster' })
+      .cone(0.28, 0.24, 4, r, { y: d + 0.98, z: -0.1, ry: PI / 4, roof: true, surf: 'tile' })
+      .cyl(0.09, 0.09, 0.02, 16, '#f8f9fa', { y: d + 0.74, z: 0.06, rx: PI / 2 })
+      .box(0.22, 0.3, 0.04, WOOD, { y: d + 0.15, z: 0.21, surf: 'plank' });
+    for (const x of [-0.42, -0.22, 0.22, 0.42]) k.box(0.14, 0.16, 0.03, GLOW, { x, y: d + 0.3, z: 0.21, glow: true });
+    if (l >= 2) k.cyl(0.015, 0.015, 0.7, 6, '#adb5bd', { x: 0.75, y: d + 0.35, z: 0.45, surf: 'metal' }).box(0.2, 0.12, 0.01, tr, { x: 0.86, y: d + 0.62, z: 0.45 });
+    if (l >= 3) k.box(0.4, 0.4, 0.5, w, { x: -0.75, y: d + 0.2, z: 0.15, surf: 'plaster' }).box(0.44, 0.05, 0.54, r, { x: -0.75, y: d + 0.42, z: 0.15, roof: true, surf: 'tile' });
+    if (l >= 4) k.sphere(0.14, '#ced4da', { x: 0.4, y: d + 0.56, z: -0.2, sy: 0.8, surf: 'metal' }).cyl(0.03, 0.04, 0.18, 6, DARK, { x: 0.4, y: d + 0.68, z: -0.1, rx: 0.8, surf: 'metal' });
+    if (l >= 5) k.sphere(0.06, GOLD, { y: d + 1.15, z: -0.1, surf: 'metal' });
+  },
+  hospital(k, v, l, planet) {
+    const [w, r] = CIVIC_PAL[planet] || CIVIC_PAL.earth;
+    const d = footing(k, planet);
+    k.box(0.9, 0.8, 0.7, w, { y: d + 0.4, surf: 'plaster' })
+      .box(0.94, 0.05, 0.74, r, { y: d + 0.82, roof: true, surf: 'metal' })
+      .box(0.24, 0.07, 0.03, '#e03131', { y: d + 0.62, z: 0.36 })
+      .box(0.07, 0.24, 0.03, '#e03131', { y: d + 0.62, z: 0.36 })
+      .box(0.3, 0.26, 0.04, GLOW, { y: d + 0.15, z: 0.36, glow: true });
+    for (const x of [-0.3, 0.3]) k.box(0.16, 0.14, 0.03, GLOW, { x, y: d + 0.42, z: 0.36, glow: true });
+    if (l >= 2) k.box(0.5, 0.04, 0.3, r, { y: d + 0.32, z: 0.5, roof: true, surf: 'metal' });
+    if (l >= 3) k.box(0.5, 0.55, 0.5, w, { x: 0.7, y: d + 0.28, z: -0.15, surf: 'plaster' }).box(0.14, 0.12, 0.03, GLOW, { x: 0.7, y: d + 0.3, z: 0.11, glow: true });
+    if (l >= 4) k.cyl(0.22, 0.22, 0.02, 20, '#f8f9fa', { y: d + 0.86 }).box(0.14, 0.01, 0.04, '#e03131', { y: d + 0.875 });
+    if (l >= 5) k.box(0.36, 0.22, 0.2, '#f8f9fa', { x: -0.62, y: d + 0.11, z: 0.45, surf: 'metal' }).sphere(0.05, '#4dabf7', { x: -0.62, y: d + 0.26, z: 0.45, glow: true });
+  },
+  power(k, v, l, planet) {
+    const [w, , tr] = CIVIC_PAL[planet] || CIVIC_PAL.earth;
+    const d = footing(k, planet);
+    k.cyl(0.3, 0.42, 0.9, 20, '#dee2e6', { x: -0.3, y: d + 0.45, z: -0.2, surf: 'plaster' })
+      .box(0.6, 0.45, 0.5, w, { x: 0.35, y: d + 0.22, z: 0.1, surf: 'metal' })
+      .box(0.3, 0.1, 0.03, GLOW, { x: 0.35, y: d + 0.25, z: 0.36, glow: true })
+      .box(0.12, 0.24, 0.03, '#ffd43b', { x: 0.35, y: d + 0.6, z: 0.35, rz: 0.3 });
+    if (l >= 2) k.cyl(0.25, 0.34, 0.7, 20, '#dee2e6', { x: -0.55, y: d + 0.35, z: 0.45, surf: 'plaster' });
+    if (l >= 3) for (const x of [0.75, 0.95]) k.box(0.03, 0.9, 0.03, '#868e96', { x, y: d + 0.45, z: -0.45, surf: 'metal' });
+    if (l >= 4) k.box(0.5, 0.03, 0.03, '#868e96', { x: 0.85, y: d + 0.85, z: -0.45, surf: 'metal' }).sphere(0.05, tr, { x: 0.85, y: d + 0.95, z: -0.45, glow: true });
+    if (l >= 5) k.sphere(0.12, GLOW, { x: -0.3, y: d + 0.95, z: -0.2, glow: true });
+  },
+  port(k, v, l, planet) {
+    const [w, r, tr] = CIVIC_PAL[planet] || CIVIC_PAL.earth;
+    const d = footing(k, planet, 0.9);
+    k.cyl(0.62, 0.66, 0.06, 28, '#5c6370', { y: d + 0.03, surf: 'stone' })
+      .cyl(0.5, 0.5, 0.012, 28, '#ffd43b', { y: d + 0.065 })
+      .box(0.4, 0.3, 0.3, w, { x: -0.65, y: d + 0.15, z: 0.45, surf: 'metal' })
+      .box(0.24, 0.1, 0.03, GLOW, { x: -0.65, y: d + 0.16, z: 0.61, glow: true });
+    rocket(k, 0, 0, 0.9, tr);
+    if (l >= 2) k.cyl(0.07, 0.09, 0.8, 10, w, { x: 0.7, y: d + 0.4, z: -0.4, surf: 'metal' }).cyl(0.16, 0.12, 0.12, 12, GLOW, { x: 0.7, y: d + 0.86, z: -0.4, glow: true });
+    if (l >= 3) k.cone(0.22, 0.12, 16, '#dee2e6', { x: -0.6, y: d + 0.5, z: -0.4, rx: PI - 0.6, surf: 'metal' });
+    if (l >= 4) rocket(k, 0.62, 0.4, 0.5, r);
+    if (l >= 5) for (let i = 0; i < 6; i++) k.sphere(0.03, GLOW, { x: Math.cos(i * 1.05) * 0.56, y: d + 0.08, z: Math.sin(i * 1.05) * 0.56, glow: true });
+  },
+  // The wonder: a big plaza and a monument of the planet's own (WONDER_ICONS in config).
+  wonder(k, v, l, planet) {
+    const [w, r, tr] = CIVIC_PAL[planet] || CIVIC_PAL.earth;
+    const d = footing(k, planet, 0.95);
+    k.cyl(0.85, 0.95, 0.16, 32, '#e9ecef', { y: d + 0.08, surf: 'stone' })
+      .cyl(0.7, 0.75, 0.12, 32, w, { y: d + 0.22, surf: 'stone' });
+    const y = d + 0.28;
+    const tops = {
+      earth: () => k.box(0.36, 0.5, 0.36, '#8ce99a', { y: y + 0.25, surf: 'stone' }).cyl(0.13, 0.18, 0.8, 14, '#63c48a', { y: y + 0.9, surf: 'metal' })
+        .sphere(0.14, '#63c48a', { y: y + 1.38, surf: 'metal' }).cone(0.18, 0.14, 7, '#63c48a', { y: y + 1.55, surf: 'metal' })
+        .cyl(0.03, 0.03, 0.4, 6, '#63c48a', { x: 0.16, y: y + 1.55, rz: -0.3, surf: 'metal' }).sphere(0.07, GLOW, { x: 0.24, y: y + 1.78, glow: true }),
+      mars: () => k.box(0.42, 1.1, 0.34, '#a5583a', { y: y + 0.55, surf: 'stone' }).box(0.46, 0.3, 0.4, '#a5583a', { y: y + 1.25, z: 0.03, surf: 'stone' })
+        .box(0.3, 0.06, 0.06, '#5c2c1e', { y: y + 1.2, z: 0.24 }).box(0.08, 0.08, 0.04, GLOW, { x: -0.1, y: y + 1.32, z: 0.23, glow: true })
+        .box(0.08, 0.08, 0.04, GLOW, { x: 0.1, y: y + 1.32, z: 0.23, glow: true }),
+      jupiter: () => { for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; k.sphere(0.07, GLOW, { x: Math.cos(a) * 0.55, y: y + 0.75 + Math.sin(a) * 0.55, z: 0, glow: true }); }
+        k.cyl(0.55, 0.55, 0.04, 32, tr, { y: y + 0.75, rx: PI / 2, surf: 'metal' }).cyl(0.45, 0.45, 0.06, 32, '#1b1f2e', { y: y + 0.75, rx: PI / 2 })
+          .box(0.06, 0.8, 0.06, DARK, { x: -0.2, y: y + 0.4, rz: 0.25, surf: 'metal' }).box(0.06, 0.8, 0.06, DARK, { x: 0.2, y: y + 0.4, rz: -0.25, surf: 'metal' }); },
+      pluto: () => k.octa(0.3, '#99e9f2', { y: y + 0.75, sy: 2.6 }).octa(0.14, '#e5dbff', { x: 0.3, y: y + 0.35, sy: 2.2, rz: -0.4 })
+        .octa(0.14, '#b197fc', { x: -0.3, y: y + 0.3, sy: 2.2, rz: 0.4 }).sphere(0.1, GLOW, { y: y + 1.6, glow: true }),
+      venus: () => k.cyl(0.04, 0.05, 0.6, 8, '#2f9e44', { y: y + 0.3 })
+        .sphere(0.26, '#ff6b9a', { x: 0.2, y: y + 0.75, sx: 0.6, rz: -0.5, surf: 'leaf' }).sphere(0.26, '#ff6b9a', { x: -0.2, y: y + 0.75, sx: 0.6, rz: 0.5, surf: 'leaf' })
+        .sphere(0.26, '#ff8cc6', { y: y + 0.75, z: 0.2, sz: 0.6, rx: 0.5, surf: 'leaf' }).sphere(0.26, '#ff8cc6', { y: y + 0.75, z: -0.2, sz: 0.6, rx: -0.5, surf: 'leaf' })
+        .sphere(0.12, '#ffd43b', { y: y + 0.82, glow: true }),
+      saturn: () => k.cyl(0.05, 0.08, 0.5, 8, DARK, { y: y + 0.25, surf: 'metal' }).sphere(0.36, '#f4e0b0', { y: y + 0.85, surf: 'metal' })
+        .cyl(0.72, 0.72, 0.03, 40, '#d9c09a', { y: y + 0.85, rz: 0.35, roof: true, surf: 'metal' }).cyl(0.55, 0.55, 0.035, 40, GOLD, { y: y + 0.85, rz: 0.35, surf: 'metal' }),
+      europa: () => k.sphere(0.34, '#4dabf7', { y: y + 0.45, sx: 1.6, surf: 'metal' }).cone(0.22, 0.4, 4, '#4dabf7', { x: -0.62, y: y + 0.55, rz: PI / 2, sx: 0.4, surf: 'metal' })
+        .sphere(0.05, '#1b1f2e', { x: 0.4, y: y + 0.52, z: 0.25 }).cyl(0.02, 0.06, 0.5, 8, '#a5d8ff', { x: 0.2, y: y + 0.95, glow: true }),
+    };
+    (tops[planet] || tops.earth)();
+    if (l >= 2) for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; k.cyl(0.04, 0.05, 0.5, 8, r, { x: Math.cos(a) * 0.78, y: d + 0.25, z: Math.sin(a) * 0.78, surf: 'stone' }); }
+    if (l >= 3) for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; k.sphere(0.06, GLOW, { x: Math.cos(a) * 0.78, y: d + 0.55, z: Math.sin(a) * 0.78, glow: true }); }
+    if (l >= 4) flowers(k, -0.55, 0.62, 8, 0.12, 0, d + 0.18);
+    if (l >= 5) k.cyl(0.88, 0.88, 0.02, 40, GOLD, { y: d + 0.17, surf: 'metal' });
+  },
+};
+
+const MODEL_SETS = { earth: MODELS, mars: MARS, jupiter: JUPITER, pluto: PLUTO, venus: VENUS, saturn: SATURN, europa: EUROPA };
 
 const cache = new Map();
 
@@ -640,7 +933,8 @@ export function buildingGeometry(type, variant, level = 1, planet = 'earth') {
   const key = `${planet}-${type}${variant}-${level}`;
   if (!cache.has(key)) {
     const k = createKit();
-    (MODEL_SETS[planet] || MODELS)[type](k, variant, level);
+    if (CIVIC[type]) CIVIC[type](k, variant, level, planet);
+    else (MODEL_SETS[planet] || MODELS)[type](k, variant, level);
     const g = k.done();
     // Highest point of the model, so the level-5 star can float just above it.
     g.top = Math.max(...[g.body, g.roof, g.glow].filter(Boolean).map((x) => { x.computeBoundingBox(); return x.boundingBox.max.y; }));

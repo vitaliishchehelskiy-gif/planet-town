@@ -50,10 +50,16 @@ export const PLANET_ICONS = Object.freeze({
   mars:    { house: '⛺', farm: '🌱', park: '🌵', shop: '🚀', factory: '⛏️' },
   jupiter: { house: '🎈', farm: '🌀', park: '☁️', shop: '🛸', factory: '⚡' },
   pluto:   { house: '🧊', farm: '🍄', park: '❄️', shop: '🔭', factory: '🔷' },
+  venus:   { house: '🏯', farm: '🍋', park: '🌋', shop: '🎪', factory: '🔥' },
+  saturn:  { house: '🛖', farm: '🫧', park: '🪸', shop: '🛰️', factory: '💫' },
+  europa:  { house: '🫙', farm: '🦑', park: '🐚', shop: '⚓', factory: '🧊' },
 });
+// Civic buildings look alike everywhere; the wonder is each planet's own.
+const COMMON_ICONS = { school: '🏫', hospital: '🏥', power: '🔌', port: '🛸' };
+export const WONDER_ICONS = Object.freeze({ earth: '🗽', mars: '🗿', jupiter: '🎡', pluto: '💠', venus: '🌺', saturn: '💍', europa: '🐋' });
 const building = (o) => text(o, {
-  name: () => t(getTheme() === 'earth' ? 'b.' + o.id : `b.${getTheme()}.${o.id}`),
-  icon: () => (PLANET_ICONS[getTheme()] || PLANET_ICONS.earth)[o.id],
+  name: () => { const k = `b.${getTheme()}.${o.id}`; const v = t(k); return v === k ? t('b.' + o.id) : v; },
+  icon: () => (o.id === 'wonder' ? WONDER_ICONS[getTheme()] : COMMON_ICONS[o.id] || (PLANET_ICONS[getTheme()] || PLANET_ICONS.earth)[o.id]) || '🏛️',
 });
 export const BUILDINGS = Object.freeze({
   house:   building({ id: 'house',   cost: 25,   income: 1,  unlock: 0,    season: 'autumn' }),
@@ -61,9 +67,40 @@ export const BUILDINGS = Object.freeze({
   park:    building({ id: 'park',    cost: 400,  income: 0,  unlock: 350,  season: null }),
   shop:    building({ id: 'shop',    cost: 1750, income: 14, unlock: 1500, season: 'summer' }),
   factory: building({ id: 'factory', cost: 12500, income: 80, unlock: 10000, season: 'winter' }),
+  // Civic buildings (stage 6). sci: science per second at level 1 (×2 per level); limit: per planet.
+  school:   building({ id: 'school',   cost: 900,    income: 2,  unlock: 700,    season: null, sci: 0.3 }),
+  hospital: building({ id: 'hospital', cost: 5500,   income: 6,  unlock: 4500,   season: null }),
+  power:    building({ id: 'power',    cost: 32000,  income: 30, unlock: 26000,  season: null }),
+  port:     building({ id: 'port',     cost: 70000,  income: 60, unlock: 60000,  season: null, limit: 1 }),
+  wonder:   building({ id: 'wonder',   cost: 150000, income: 0,  unlock: 140000, season: null, limit: 1 }),
 });
 
-export const BUILDING_ORDER = Object.freeze(['house', 'farm', 'park', 'shop', 'factory']);
+export const BUILDING_ORDER = Object.freeze(['house', 'farm', 'park', 'shop', 'factory', 'school', 'hospital', 'power', 'port', 'wonder']);
+export const BASE_TYPES = Object.freeze(['house', 'farm', 'park', 'shop', 'factory']);
+
+// ---------- Stage 6: neighbourhood ----------
+// Share added to (or taken from) a building's income per level of each neighbour: neighbour type → own type.
+export const NEIGHBOR = Object.freeze({
+  factory:  { house: -0.05, school: -0.05, hospital: -0.05 },   // smoke: nobody wants to live next to a plant
+  power:    { house: -0.04, factory: 0.08, shop: 0.08 },        // power for industry, noise for homes
+  house:    { shop: 0.03 },                                      // customers
+  hospital: { house: 0.1, school: 0.05 },
+  school:   { house: 0.04, shop: 0.03 },
+});
+export const NEIGHBOR_MIN_MUL = 0.4;   // neighbours never cut income below 40 %
+
+// ---------- Stage 6: resources and trade ----------
+// A completed planet keeps mining its resource: yield/s = level sum of its town × perLevel (× spaceport, research).
+// Resources pay for level-5 upgrades on later planets (upRes × planet index, of the previous planet's resource),
+// for the wonder and for top research; spare ones are sold for local money at the market.
+export const COLONY = Object.freeze({
+  perLevel: 0.08,
+  portBonus: 0.25,        // + per level of the spaceport on the current planet (yield and sell price)
+  upRes: Object.freeze({ house: 10, farm: 25, park: 40, shop: 70, factory: 140, school: 35, hospital: 90, power: 180, port: 240, wonder: 400 }),
+  wonderRes: 300,         // wonder: this much of every completed planet's resource
+  sellPrice: 12,          // 1 unit → 12 × costMul local money (× trade research, × spaceport)
+  wonderBonus: 0.06,      // wonder: + to all income on its planet per level
+});
 
 export const ECONOMY = Object.freeze({
   startCoins: 30,
@@ -100,10 +137,13 @@ export const PLANETS = Object.freeze([
   planet('mars',    '🔴', '🪨', { seed: 71,  roll: 1.1,  peaks: 0.8, craters: 10 },  { width: 1.4, water: 'dry' }),
   planet('jupiter', '🪐', '🔋', { seed: 113, roll: 0.45, peaks: 0 },                 { width: 1,   water: 'none' }),
   planet('pluto',   '🧊', '💎', { seed: 37,  roll: 1.2,  peaks: 1.6, craters: 4 },   { width: 0.9, water: 'ice' }),
+  planet('venus',   '🟡', '🟨', { seed: 151, roll: 1.3,  peaks: 1.1, craters: 6 },   { width: 1.2, water: 'dry' }),
+  planet('saturn',  '💫', '⚗️', { seed: 199, roll: 0.35, peaks: 0 },                 { width: 1,   water: 'none' }),
+  planet('europa',  '🌐', '💧', { seed: 233, roll: 0.7,  peaks: 0.5, craters: 3 },   { width: 1.3, water: 'ice' }),
 ]);
 export const PLANET = Object.freeze({
   incomeBonus: 0.5,       // + to every income per completed planet (×1.5, ×2, ×2.5)
-  costMul: Object.freeze([1, 2, 3.5, 5]), // prices and unlock thresholds per planet: each next one takes longer
+  costMul: Object.freeze([1, 2, 3.5, 5, 7, 9.5, 12]), // prices and unlock thresholds per planet: each next one takes longer
   flightSec: 2.4,         // flight animation; the new land is built while the screen is covered
 });
 
@@ -206,4 +246,58 @@ export const DAILY = Object.freeze({
   adMul: 2,
 });
 
-export const SAVE_VERSION = 3;   // v3: planets (pl, done)
+// ---------- Stage 6: research, events, disasters, residents, skins ----------
+// Research: paid with science (🔬, made by schools) and, at the top, with space resources (res: units of any).
+// Kept across planets. fx: buildCost / upCost (× price), income (+ share), farm (+ share to houses and farms),
+// tap (×), comet (× comet and event rewards), colony / trade (+ share), shield (− disaster loss), offline (×),
+// events (× gap between events).
+const tech = (id, icon, sci, fx, need = null, res = 0) => text({ id, icon, sci, fx, need, res }, {
+  name: () => t('tech.' + id), desc: () => t('tech.' + id + '.d'),
+});
+export const TECH = Object.freeze([
+  tech('cranes',    '🏗️', 15,   { buildCost: 0.85 }),
+  tech('fert',      '🧪', 30,   { farm: 0.25 }),
+  tech('fingers',   '👆', 40,   { tap: 2 }),
+  tech('engineers', '🔧', 80,   { upCost: 0.85 }, 'cranes'),
+  tech('scope',     '🔭', 120,  { comet: 1.5 }, 'fingers'),
+  tech('radar',     '📡', 200,  { events: 0.7 }, 'scope'),
+  tech('shield',    '🛡️', 260,  { shield: 0.5 }, 'engineers'),
+  tech('auto',      '🤖', 400,  { offline: 2 }, 'fert'),
+  tech('mining',    '⛏️', 600,  { colony: 0.5 }, 'engineers', 50),
+  tech('routes',    '🛤️', 900,  { trade: 0.3 }, 'mining', 100),
+  tech('domes',     '🫧', 1500, { shield: 0.5 }, 'shield', 200),
+  tech('cranes2',   '🏙️', 2500, { buildCost: 0.85, upCost: 0.85 }, 'domes', 400),
+  tech('quantum',   '⚛️', 5000, { income: 0.2 }, 'cranes2', 800),
+]);
+
+// Random events: a UFO and a meteor shower to tap, an aurora that lifts income for a while.
+export const EVENTS = Object.freeze({
+  firstSec: 50, gapMin: 60, gapMax: 110, minBuilt: 2,
+  ufoSec: 7, ufoRewardSec: 30,        // reward = max(25, income/s × 30)
+  meteors: 6, meteorSec: 7, meteorRewardSec: 6,
+  auroraSec: 40, auroraMul: 1.5,
+});
+// Disasters: one per planet; income × (1 − loss × (1 − protection)) while one lasts.
+export const DISASTER = Object.freeze({
+  firstSec: 180, gapMin: 200, gapMax: 320, minBuilt: 6,
+  sec: 35, loss: 0.4,
+  powerShield: 0.04,      // protection per level of power plants on the planet
+  stopRateSec: 20,        // "protect now" costs income/s × 20
+  kinds: Object.freeze({ earth: 'storm', mars: 'dust', jupiter: 'lightning', pluto: 'blizzard', venus: 'acid', saturn: 'meteor', europa: 'quake' }),
+  icons: Object.freeze({ storm: '⛈️', dust: '🌪️', lightning: '⚡', blizzard: '🌨️', acid: '☁️', meteor: '☄️', quake: '🫨' }),
+});
+// Residents ask for small favours: a gift to collect, a building next door, an upgrade.
+export const RESIDENTS = Object.freeze({ firstSec: 35, gapMin: 40, gapMax: 75, waitSec: 150, minBuilt: 3, giftSec: 15, rewardSec: 40, rewardMin: 30 });
+
+// Skins: tints for every building (material colours), unlocked by playing. test(state) → unlocked.
+const skin = (id, icon, mats, test) => text({ id, icon, mats, test }, { name: () => t('skin.' + id), desc: () => t('skin.' + id + '.d') });
+export const SKINS = Object.freeze([
+  skin('classic', '🏠', {}, () => true),
+  skin('frost',   '❄️', { body: '#e3f4ff', roof: '#bfe6ff' }, (s) => s.done.length >= 1),
+  skin('candy',   '🍬', { body: '#ffe0f0', roof: '#ffb3e0' }, (s) => s.stats.residents >= 5),
+  skin('neon',    '🌈', { body: '#c8ccff', glow: '#ff4fd8' }, (s) => s.tech.length >= 5),
+  skin('gold',    '👑', { body: '#fff1cc', roof: '#ffd25a', glow: '#ffd25a' }, (s) => s.ach.length >= 10),
+  skin('royal',   '💜', { body: '#efe2ff', roof: '#b18cff' }, (s) => s.stats.wonders >= 1),
+]);
+
+export const SAVE_VERSION = 4;   // v3: planets (pl, done); v4: science, research, resources, skin

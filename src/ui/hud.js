@@ -21,7 +21,8 @@ export function createHud(root, actions) {
   const rateEl = h('div', 'rate', '+0' + t('perSec'));
   const coinIco = h('span', 'coin-ico', resIcon());
   money.append(coinIco, h('div', 'money-text'));
-  money.lastChild.append(coinsEl, rateEl);
+  const extraEl = h('div', 'res-line');
+  money.lastChild.append(coinsEl, rateEl, extraEl);
   const betaTag = h('div', 'beta-tag', 'BETA');
   betaTag.hidden = true;
   money.append(betaTag);
@@ -64,6 +65,7 @@ export function createHud(root, actions) {
   flyBtn.classList.add('fly');
   flyBtn.hidden = true;
   btn('🌌', t('hud.map'), () => actions.onPlanets()).classList.add('map');
+  btn('🏛️', t('hud.empire'), () => actions.onEmpire());
   const betaBtn = btn('🧪', t('hud.beta'), () => actions.onBeta());
   betaBtn.classList.add('beta-btn');
   btn('⚙️', t('hud.quality'), () => actions.onQuality());
@@ -102,7 +104,18 @@ export function createHud(root, actions) {
   gx.append(gxTop, gxLabels, gxCard);
   let gxRows = [];
 
-  root.append(money, flare, season, side, visit, hint, toasts, floats, panel, gx, modalLayer, flightLayer);
+  // Stage 6: a resident's speech bubble over a building, tappable flyers (UFO, meteors), the disaster card.
+  const resident = h('button', 'resident');
+  resident.hidden = true;
+  resident.addEventListener('click', () => actions.onResident());
+  const flyers = h('div', 'flyers');
+  const disCard = h('div', 'card dis-card hidden');
+  const disText = h('div', 'dis-text');
+  const disStop = h('button', 'dis-stop');
+  disStop.addEventListener('click', () => actions.onDisasterStop());
+  disCard.append(disText, disStop);
+
+  root.append(money, flare, season, side, visit, disCard, hint, toasts, floats, flyers, resident, panel, gx, modalLayer, flightLayer);
 
   // Panel content is built once per open and updated in place, so taps never hit a replaced node.
   let panelKey = '';
@@ -246,7 +259,7 @@ export function createHud(root, actions) {
           r.sub.textContent = t('card.locked');
           r.price.textContent = fmt(it.unlock);
         } else {
-          r.sub.textContent = it.type === 'park' ? t('card.park') : '+' + fmtRate(it.income) + t('perSec');
+          r.sub.textContent = it.sub || (it.type === 'park' ? t('card.park') : '+' + fmtRate(it.income) + t('perSec'));
           r.price.textContent = free ? t('card.free') : resIcon() + ' ' + fmt(it.cost);
         }
       }
@@ -479,6 +492,83 @@ export function createHud(root, actions) {
       if (!info) return;
       visitTitle.textContent = info.title;
       visitHome.textContent = info.home;
+    },
+    // ---------- stage 6 ----------
+    // Second line in the money card: science and space resources.
+    setExtra(text) {
+      if (extraEl.textContent !== text) extraEl.textContent = text;
+    },
+    // Resident bubble: screen position, icon; null hides it.
+    placeResident(info) {
+      resident.hidden = !info;
+      if (!info) return;
+      if (resident.textContent !== info.icon) resident.textContent = info.icon;
+      resident.style.transform = `translate(${info.x.toFixed(1)}px, ${info.y.toFixed(1)}px) translate(-50%, -100%)`;
+      resident.classList.toggle('ready', !!info.ready);
+    },
+    // A tappable emoji crossing the screen from (x0, y0) to (x1, y1) in sec seconds; onTap(x, y) once.
+    flyer({ icon, x0, y0, x1, y1, sec, onTap, cls = '' }) {
+      const f = h('button', 'flyer ' + cls, icon);
+      f.style.left = x0 + 'px';
+      f.style.top = y0 + 'px';
+      flyers.append(f);
+      const anim = f.animate([{ transform: 'translate(-50%, -50%)' }, { transform: `translate(calc(${x1 - x0}px - 50%), calc(${y1 - y0}px - 50%))` }], { duration: sec * 1000, easing: 'linear' });
+      anim.onfinish = () => f.remove();
+      f.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        const r = f.getBoundingClientRect();
+        f.remove();
+        onTap(r.left + r.width / 2, r.top + r.height / 2);
+      }, { once: true });
+    },
+    clearFlyers() { flyers.innerHTML = ''; },
+    // info: { text, stop, can } while a disaster lasts; null hides the card.
+    setDisaster(info) {
+      disCard.classList.toggle('hidden', !info);
+      if (!info) return;
+      disText.textContent = info.text;
+      disStop.textContent = info.stop;
+      disStop.hidden = !info.stop;
+      disStop.disabled = !info.can;
+    },
+    // Empire sheet. d: { tab, tabs: [{ id, label }], key, header, rows: [{ icon, text, sub, cls, btn: { label, disabled, onClick }, btn2 }] }.
+    // Rebuilt only when the tab or the key (button states) changes; the header and row subs update in place.
+    showEmpire(d) {
+      const key = `emp:${d.tab}:${d.key}`;
+      if (sheet.key !== key) {
+        const sameTab = sheet.key.startsWith(`emp:${d.tab}:`);
+        const oldList = modalLayer.querySelector('.sheet-list');
+        const scroll = sameTab && oldList ? oldList.scrollTop : 0;
+        const { box, list } = openSheet(key, t('emp.title'), '');
+        const tabs = h('div', 'tabs');
+        for (const tb of d.tabs) {
+          const b = h('button', 'tab' + (tb.id === d.tab ? ' on' : ''), tb.label);
+          b.addEventListener('click', () => actions.onEmpireTab(tb.id));
+          tabs.append(b);
+        }
+        box.insertBefore(tabs, box.querySelector('.modal-text'));
+        const subs = [];
+        for (const r of d.rows) {
+          const row = h('div', 'qrow erow ' + (r.cls || ''));
+          const body = h('div', 'qbody');
+          const sub = h('div', 'qcount', r.sub || '');
+          body.append(h('div', 'qtext', r.text), sub);
+          row.append(h('div', 'qico', r.icon), body);
+          for (const bt of [r.btn, r.btn2]) {
+            if (!bt) continue;
+            const b = h('button', 'qclaim', bt.label);
+            b.disabled = !!bt.disabled;
+            b.addEventListener('click', bt.onClick);
+            row.append(b);
+          }
+          list.append(row);
+          subs.push(sub);
+        }
+        list.scrollTop = scroll;
+        sheet.rows = { head: box.querySelector('.modal-text'), subs };
+      }
+      sheet.rows.head.textContent = d.header;
+      d.rows.forEach((r, i) => { const s = sheet.rows.subs[i]; if (s && s.textContent !== (r.sub || '')) s.textContent = r.sub || ''; });
     },
     get sheetKey() { return sheet.key; },
     setQuestBadge(n) {

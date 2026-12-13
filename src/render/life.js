@@ -29,6 +29,15 @@ const LOOK = {
   pluto:   { lane: '#a9b6cc', verge: '#dde6f3', vehicle: 'sled', speed: 0.5, hat: 'beanie',
     paint: ['#5f3dc4', '#1971c2', '#0c8599', '#e8590c', '#862e9c'],
     clothes: ['#7048e8', '#1c7ed6', '#0ca678', '#f08c00', '#ae3ec9', '#e64980'] },
+  venus:   { lane: '#6a4a32', verge: '#a8783e', vehicle: 'buggy', speed: 0.55, hat: 'helmet',
+    paint: ['#f1f3f5', '#fab005', '#e8590c', '#ced4da'],
+    clothes: ['#fff3bf', '#ffe066', '#f8f9fa', '#ffc078'] },
+  saturn:  { lane: '#7a7068', verge: '#e9d8ff', vehicle: 'pod', speed: 0.85, hat: 'robot', lift: 0.12,
+    paint: ['#e599f7', '#ffd8a8', '#b197fc', '#f8f9fa'],
+    clothes: ['#ced4da', '#e9ecef', '#d0bfff', '#ffe8cc'] },
+  europa:  { lane: '#9ab4c8', verge: '#e3f2fb', vehicle: 'sled', speed: 0.5, hat: 'beanie',
+    paint: ['#1098ad', '#1c7ed6', '#f76707', '#5f3dc4'],
+    clothes: ['#15aabf', '#228be6', '#fd7e14', '#7950f2', '#12b886'] },
 };
 const BRIDGE = { lane: '#8a6a4a', verge: '#5e4632' };
 

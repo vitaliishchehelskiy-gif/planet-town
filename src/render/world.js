@@ -22,6 +22,10 @@ const LAND = {
   mars:    { lot: '#b77a56', rockA: [0.36, 0.15, 0.08], rockB: [0.58, 0.28, 0.16], cap: [0.92, 0.84, 0.78], grain: 1, coin: '#e8703a', coinGlow: '#7a2a08' },
   jupiter: { lot: '#aeb8c6', rockA: [0.62, 0.42, 0.28], rockB: [0.82, 0.66, 0.5], cap: [1, 0.94, 0.86], grain: 0.2, coin: '#8ff3ff', coinGlow: '#1c7ed6' },
   pluto:   { lot: '#cdd8e8', rockA: [0.3, 0.33, 0.42], rockB: [0.52, 0.56, 0.66], cap: [1, 1, 1], grain: 0.75, coin: '#b5f5ff', coinGlow: '#3bc9db' },
+  // style: which ground shader look the planet borrows.
+  venus:   { style: 'mars', lot: '#d9b26a', rockA: [0.42, 0.3, 0.12], rockB: [0.7, 0.55, 0.26], cap: [1, 0.9, 0.6], grain: 1, coin: '#ffe066', coinGlow: '#c08a00' },
+  saturn:  { style: 'jupiter', lot: '#c8bfae', rockA: [0.66, 0.58, 0.42], rockB: [0.86, 0.8, 0.66], cap: [1, 0.97, 0.9], grain: 0.15, coin: '#e9d8ff', coinGlow: '#9775fa' },
+  europa:  { style: 'pluto', lot: '#d6e4ee', rockA: [0.42, 0.3, 0.22], rockB: [0.7, 0.62, 0.55], cap: [1, 1, 1], grain: 0.6, coin: '#a5f3fc', coinGlow: '#1098ad' },
 };
 
 // planetDef: an entry of config PLANETS (relief and river of the land built first).
@@ -94,7 +98,7 @@ export function createWorld(canvas, slots, planetDef) {
     groundUni.uRockB.value.setRGB(...L.rockB);
     groundUni.uCap.value.setRGB(...L.cap);
     groundUni.uGrain.value = L.grain;
-    groundUni.uStyle.value = Math.max(0, STYLE.indexOf(landId));
+    groundUni.uStyle.value = Math.max(0, STYLE.indexOf(L.style || landId));
     lots?.material.color.set(L.lot);
     coins?.material.color.set(L.coin);
     coins?.material.emissive.set(L.coinGlow);
@@ -211,6 +215,15 @@ export function createWorld(canvas, slots, planetDef) {
 
   // Building meshes per slot.
   const views = slots.map(() => null);
+  // Skin (config SKINS): material tints of every building; glow = window light colour.
+  let skinGlow = '#ffc06a';
+  function setSkin(mats = {}) {
+    bodyMat.color.set(mats.body || '#ffffff');
+    roofMat.color.set(mats.roof || '#ffffff');
+    skinGlow = mats.glow || '#ffc06a';
+    for (const v of views) v?.glow.emissive.set(skinGlow);
+  }
+  const buildingTop = (i) => views[i]?.top ?? 1;
 
   function placeOnSlot(obj, i, lift = 0) {
     const f = frames[i];
@@ -231,6 +244,7 @@ export function createWorld(canvas, slots, planetDef) {
       const inner = new THREE.Group();
       // Own glow material per building: windows light up when this side of the planet faces away from the sun.
       const glow = patchSurface(glowMat.clone());
+      glow.emissive.set(skinGlow);
       const badge = new THREE.Mesh(levelGeometry(1), badgeMat);
       group.add(inner, badge);
       placeOnSlot(group, i, 0.06);
@@ -253,6 +267,8 @@ export function createWorld(canvas, slots, planetDef) {
       view.badge.geometry = levelGeometry(b.l);
       view.baseScale = 1.3 * (1 + 0.07 * (b.l - 1));
       view.badge.position.set(0, b.l >= 5 ? Math.max(2.3, g.top * view.baseScale + 0.45) : 0, 0);
+      view.top = g.top * view.baseScale;
+      view.glow.emissive.set(skinGlow);
     }
     const spec = b.s || 0;
     if (view.spec !== spec) {
@@ -501,7 +517,7 @@ export function createWorld(canvas, slots, planetDef) {
     buildLand,
     get landId() { return landId; },
     updateCamera,       // back to the planet view (the galaxy view moves the camera itself)
-    syncBuilding, setRing, burstCoins, burstAt, slotScreen, focusQuaternion, render, resize, setQuality,
+    syncBuilding, setRing, burstCoins, burstAt, slotScreen, focusQuaternion, render, resize, setQuality, setSkin, buildingTop,
     get zoom() { return zoom; },
     setZoom(z) { zoom = THREE.MathUtils.clamp(z, ZOOM_MIN, ZOOM_MAX); updateCamera(); },
     get ringSlot() { return ringSlot; },

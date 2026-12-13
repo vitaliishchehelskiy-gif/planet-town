@@ -58,6 +58,39 @@ export const PLANET_LOOK = {
     winter: look({ groundA: '#e4e8ef', groundB: '#ffffff', bank: '#c8ced8', accent: '#a58a7c', accentShare: 0.2,
       pine: '#c5f6fa', round: '#c5f6fa', poplar: '#c5f6fa', snow: 0.85, particle: 'snow', comet: '#99e9f2' }),
   },
+  // Venus: yellow-orange volcanic plains, dark lava fields, sulphur dust.
+  venus: {
+    spring: look({ groundA: '#c98f3a', groundB: '#e8c46a', bank: '#7a3a1a', accent: '#4a2a1a', accentShare: 0.22,
+      pine: '#d9822b', round: '#e8a040', poplar: '#f0b84a', snow: 0, particle: 'dust', comet: '#ffd43b' }),
+    summer: look({ groundA: '#d29a3e', groundB: '#f0d27a', bank: '#86401c', accent: '#552e1a', accentShare: 0.24,
+      pine: '#e08a2e', round: '#e8a040', poplar: '#f0b84a', snow: 0, particle: 'ember', comet: '#ffc078' }),
+    autumn: look({ groundA: '#b97a30', groundB: '#dcae5a', bank: '#703416', accent: '#4a2618', accentShare: 0.24,
+      pine: '#c8702a', round: '#e8a040', poplar: '#f0b84a', snow: 0, particle: 'dust', comet: '#ff922b' }),
+    winter: look({ groundA: '#b88a50', groundB: '#e4cc96', bank: '#7a4a2a', accent: '#55331f', accentShare: 0.2,
+      pine: '#c8803a', round: '#e8a040', poplar: '#f0b84a', snow: 0.1, particle: 'dust', comet: '#ffe066' }),
+  },
+  // Saturn: pale cream and gold cloud belts.
+  saturn: {
+    spring: look({ groundA: '#cdb88c', groundB: '#f4ead4', bank: '#ddc8a0', accent: '#fffaf0', accentShare: 0.12, bands: true, spot: '#b8a070',
+      pine: '#e8d4a8', round: '#e8d4a8', poplar: '#e8d4a8', snow: 0, particle: 'ember', comet: '#e9d8ff' }),
+    summer: look({ groundA: '#d4b886', groundB: '#f8eed6', bank: '#e0c89a', accent: '#ffffff', accentShare: 0.14, bands: true, spot: '#c0a070',
+      pine: '#e8d4a8', round: '#e8d4a8', poplar: '#e8d4a8', snow: 0, particle: 'ember', comet: '#ffd8a8' }),
+    autumn: look({ groundA: '#c4a87e', groundB: '#efe0c4', bank: '#d4b88e', accent: '#fff4e6', accentShare: 0.12, bands: true, spot: '#a89068',
+      pine: '#e8d4a8', round: '#e8d4a8', poplar: '#e8d4a8', snow: 0, particle: 'ember', comet: '#d0bfff' }),
+    winter: look({ groundA: '#bcae96', groundB: '#ece6da', bank: '#ccbca2', accent: '#ffffff', accentShare: 0.16, bands: true, spot: '#a09078',
+      pine: '#e8d4a8', round: '#e8d4a8', poplar: '#e8d4a8', snow: 0, particle: 'ember', comet: '#a5d8ff' }),
+  },
+  // Europa: white-blue ice crust with brown cracks, a frozen ocean under it.
+  europa: {
+    spring: look({ groundA: '#d4e2ec', groundB: '#f4f9fc', bank: '#9ab4c8', accent: '#9a6a4a', accentShare: 0.18,
+      pine: '#7fd6ff', round: '#7fd6ff', poplar: '#7fd6ff', snow: 0.6, particle: 'snow', comet: '#66d9e8' }),
+    summer: look({ groundA: '#cfe0ea', groundB: '#f0f7fb', bank: '#94b0c4', accent: '#8e6244', accentShare: 0.22,
+      pine: '#8ce0ff', round: '#8ce0ff', poplar: '#8ce0ff', snow: 0.5, particle: 'snow', comet: '#99e9f2' }),
+    autumn: look({ groundA: '#cad8e2', groundB: '#eef4f8', bank: '#90a8ba', accent: '#86583c', accentShare: 0.2,
+      pine: '#a5d8ff', round: '#a5d8ff', poplar: '#a5d8ff', snow: 0.6, particle: 'snow', comet: '#74c0fc' }),
+    winter: look({ groundA: '#e0eaf2', groundB: '#ffffff', bank: '#a8bed0', accent: '#9a7058', accentShare: 0.16,
+      pine: '#c5f6fa', round: '#c5f6fa', poplar: '#c5f6fa', snow: 0.85, particle: 'snow', comet: '#99e9f2' }),
+  },
 };
 
 // Flora per planet: trees (Earth), ice crystals (Pluto), rocks (count, colour; spires = share of tall rock
@@ -67,6 +100,9 @@ const FLORA = {
   mars:    { stones: 170, stone: '#b0603e', spires: 0.22, low: true, bare: true },
   jupiter: { orbs: 60 },
   pluto:   { crystals: 46, stones: 60, stone: '#9aa3b6', bare: true },
+  venus:   { stones: 150, stone: '#6a4a32', spires: 0.3, low: true, bare: true },
+  saturn:  { orbs: 45 },
+  europa:  { crystals: 30, stones: 40, stone: '#8a7a70', bare: true },
 };
 const JUP_SPOT = new THREE.Vector3(0.72, -0.32, 0.61).normalize();
 

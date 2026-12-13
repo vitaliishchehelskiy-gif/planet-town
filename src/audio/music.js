@@ -9,6 +9,9 @@ const PLANET_MUSIC = {
   mars:    { root: 62, scale: [0, 1, 4, 5, 7, 8, 10], pad: 'sawtooth', lead: 'triangle', bass: 'sawtooth', bpm: 70, prog: [0, 1, 0, 6] },
   jupiter: { root: 50, scale: [0, 2, 3, 5, 7, 8, 10], pad: 'sawtooth', lead: 'sine', bass: 'triangle', bpm: 56, prog: [0, 5, 3, 4], shimmer: true },
   pluto:   { root: 64, scale: [0, 2, 4, 6, 7, 9, 11], pad: 'sine', lead: 'sine', bass: 'sine', bpm: 54, prog: [0, 4, 5, 3], shimmer: true },
+  venus:   { root: 57, scale: [0, 1, 4, 5, 7, 8, 11], pad: 'sawtooth', lead: 'triangle', bass: 'sawtooth', bpm: 64, prog: [0, 1, 5, 4] },
+  saturn:  { root: 53, scale: [0, 2, 4, 5, 7, 9, 10], pad: 'sine', lead: 'triangle', bass: 'sine', bpm: 60, prog: [0, 6, 3, 4], shimmer: true },
+  europa:  { root: 62, scale: [0, 2, 3, 7, 9], pad: 'sine', lead: 'sine', bass: 'triangle', bpm: 50, prog: [0, 3, 4, 2], shimmer: true },
 };
 // oct: lead register; density: chance of a lead note per beat; bright: filter ×; tempo: pace ×.
 const SEASON_MUSIC = {

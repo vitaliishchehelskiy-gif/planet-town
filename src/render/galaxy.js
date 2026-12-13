@@ -14,6 +14,9 @@ const ORBITS = [
   { r: 34, a: 2.5, size: 3.6, kind: 1, atmo: '#ffb08a' },
   { r: 50, a: 4.1, size: 7.5, kind: 2, atmo: '#ffd8a8', ring: true },
   { r: 66, a: 5.6, size: 2.6, kind: 3, atmo: '#c5d4ff' },
+  { r: 13, a: 3.3, size: 4.2, kind: 4, atmo: '#ffd27a' },
+  { r: 82, a: 1.6, size: 6.4, kind: 5, atmo: '#f4e0b0', ring: true, ringBig: true },
+  { r: 58, a: 0.2, size: 2.2, kind: 6, atmo: '#a5e8ff' },
 ];
 const OPEN_SEC = 1.7;
 const DIVE_SEC = 1.25;
@@ -57,6 +60,20 @@ vec3 surface(vec3 d) {
     vec3 q = d - normalize(sp); q.y *= 1.9;
     float s = smoothstep(0.32, 0.18, length(q));
     return mix(col, vec3(0.72, 0.24, 0.12), s);
+  }
+  if (uKind == 4) { // Venus: swirling sulphur clouds
+    float sw = sFbm(d * 2.5 + vec3(uTime * 0.015, 0.0, 0.0) + 0.6 * sin(d.y * 6.0));
+    return mix(vec3(0.78, 0.55, 0.22), vec3(1.0, 0.9, 0.62), sw);
+  }
+  if (uKind == 5) { // Saturn: soft pale belts
+    float lat = d.y + 0.03 * sFbm(d * 5.0 + vec3(uTime * 0.01, 0.0, 0.0));
+    float belt = 0.5 + 0.5 * sin(lat * 3.1416 * 6.0);
+    return mix(vec3(0.76, 0.64, 0.44), vec3(0.97, 0.92, 0.8), belt);
+  }
+  if (uKind == 6) { // Europa: white ice with brown cracks
+    vec3 col = mix(vec3(0.82, 0.88, 0.92), vec3(0.97, 0.98, 1.0), sFbm(d * 3.0));
+    float cr = 1.0 - smoothstep(0.0, 0.035, abs(sNoise(d * 6.0) - 0.5)) ;
+    return mix(col, vec3(0.55, 0.36, 0.24), cr * 0.85);
   }
   // Pluto: beige ice, dark reddish tholins, the bright heart
   vec3 col = mix(vec3(0.62, 0.5, 0.4), vec3(0.86, 0.8, 0.72), sFbm(d * 3.0));
@@ -113,7 +130,7 @@ export function createGalaxy(world) {
     const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(o.size, 12), mat);
     mesh.rotation.z = 0.2;
     if (o.ring) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(o.size * 1.35, o.size * 1.9, 96, 1),
+      const ring = new THREE.Mesh(new THREE.RingGeometry(o.size * 1.35, o.size * (o.ringBig ? 2.4 : 1.9), 96, 1),
         new THREE.MeshBasicMaterial({ color: '#d9c09a', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = Math.PI / 2;
       ring.userData.o = 0.35;

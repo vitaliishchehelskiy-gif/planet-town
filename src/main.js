@@ -1,6 +1,7 @@
 // Entry point: wires state, economy, 3D world, input, HUD, audio and platform together.
 import * as THREE from './vendor/three.module.min.js';
-import { ADS, BUILDINGS, BUILDING_ORDER, DAILY, DEBUG_MODE, ECONOMY, FRAME, PLANET, PLANETS, QUALITY, SEASON_INFO, SPECS, SPEC_LEVEL, TIMING } from './balance/config.js';
+import { ADS, BUILDINGS, BUILDING_ORDER, COLONY, DAILY, DEBUG_MODE, DISASTER, ECONOMY, EVENTS, FRAME, PLANET, PLANETS, QUALITY, RESIDENTS, SEASON_INFO, SKINS, SPECS, SPEC_LEVEL, TECH, TIMING } from './balance/config.js';
+import { makeRequest, requestDone, requestText } from './sim/residents.js';
 import { createSlots } from './sim/slots.js';
 import { createState, serialize, deserialize, unpackBuildings } from './sim/state.js';
 import * as E from './sim/economy.js';
@@ -49,6 +50,8 @@ const applyTheme = () => setTheme(currentPlanet(state).id, currentPlanet(state).
 applyTheme();
 
 const world = createWorld(canvas, slots, currentPlanet(state));
+const skinOf = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
+world.setSkin(skinOf(state.skin).mats);
 const sky = createSky(world);
 sky.setPlanet(currentPlanet(state));
 const galaxy = createGalaxy(world);
@@ -133,6 +136,10 @@ const hud = createHud(document.getElementById('hud'), {
   onGalaxySelect: (p) => galaxySelect(p),
   onGalaxyAction: () => galaxyAction(),
   onBeta: () => openBeta(),
+  onEmpire: () => openEmpire(),
+  onEmpireTab: (tab) => openEmpire(tab),
+  onResident: () => residentTap(),
+  onDisasterStop: () => stopDisaster(),
   onQuality: () => {
     const L = QUALITY.levels;
     manualQuality = true;
@@ -245,10 +252,13 @@ function doBuild(i, type) {
     sfx.error();
     if (err === 'coins') hud.toast(t('toast.noCoins'));
     if (err === 'locked') hud.toast(t('toast.locked', { n: fmt(E.unlockAt(state, type)) }));
+    if (err === 'limit') hud.toast(t('toast.limit'));
+    if (err === 'res') hud.toast(t('toast.res', { need: resText(E.wonderRes(state)) }));
     return;
   }
   state.stats.built++;
   state.stats.builtBy[type] = (state.stats.builtBy[type] || 0) + 1;
+  if (type === 'wonder') state.stats.wonders++;
   world.syncBuilding(i, state.buildings[i], true);
   world.burstCoins(i, 8);
   sfx.build();
@@ -276,6 +286,7 @@ function doUpgrade(i) {
     if (err === 'spec') { openSpec(i); return; }
     sfx.error();
     if (err === 'coins') { hud.toast(t('toast.noCoins')); hud.shake(); }
+    if (err === 'res') { hud.toast(t('toast.res', { need: resText([E.upgradeRes(state, state.buildings[i])]) })); hud.shake(); }
     return;
   }
   afterUpgrade(i);
@@ -326,7 +337,7 @@ function catchComet() {
   sfx.chest();
   state.stats.comets++;
   state.cometTimer = nextCometDelay(false);
-  openChest(chestReward(E.totalIncome(state, slots)));
+  openChest(Math.round(chestReward(E.totalIncome(state, slots)) * E.fx(state, 'comet')));
 }
 
 function openChest(reward) {
@@ -388,7 +399,7 @@ function checkReturn(awaySec) {
   if (hud.modalOpen) return;
   const mul = state.boostMul;
   state.boostMul = 1;
-  const amount = offlineReward(E.totalIncome(state, slots), awaySec);
+  const amount = offlineReward(E.totalIncome(state, slots), awaySec) * E.fx(state, 'offline');
   state.boostMul = mul;
   if (!(amount > 0)) return;
   const buttons = [];
@@ -418,7 +429,7 @@ function refreshPanel() {
       cost: E.buildPrice(state, type),
       income: BUILDINGS[type].income * E.seasonMultiplier(type, state.season),
       unlock: E.unlockAt(state, type),
-      state: !E.isUnlocked(state, type) ? 'locked' : free || state.coins >= E.buildPrice(state, type) ? 'ok' : 'coins',
+      ...buildCardState(type, free),
     })), { instant, tickets: state.tickets });
     return;
   }
@@ -428,7 +439,7 @@ function refreshPanel() {
   const u = {
     icon: sp ? sp.icon : def.icon, name: sp ? `${def.name} · ${sp.name}` : def.name, level: b.l, max: ECONOMY.maxLevel,
     income, next: income * ECONOMY.incomeLevelGrowth,
-    cost: E.upgradeCost(b.t, b.l, E.costMul(state)), can: !E.canUpgrade(state, selected), instant,
+    cost: E.upgradePrice(state, b), can: !E.canUpgrade(state, selected), instant,
     pickSpec: E.needsSpec(b),
   };
   // Share this building gives to its neighbours per level (parks, apiary, museum, power plant).
@@ -445,11 +456,16 @@ function refreshPanel() {
   if (income > 0 || b.t !== 'park') {
     const pb = E.parkBonus(state, slots, selected);
     if (pb > 0) notes.push(t('note.neighbors', { p: Math.round(pb * 100) }));
+    if (pb < 0) notes.push(t('note.neighborsBad', { p: Math.round(-pb * 100) }));
     if (sp && sp.mul) notes.push(`${sp.icon} ×${sp.mul}`);
     if (sp && sp.tap) notes.push(t('note.tap', { icon: sp.icon, x: sp.tap }));
     if (E.seasonMultiplier(b.t, state.season) > 1) notes.push(t('note.season', { icon: SEASON_INFO[state.season].icon }));
     if (state.boostMul > 1) notes.push(t('note.flare'));
   }
+  if (def.sci) notes.push(t('note.sci', { a: fmtSmall(def.sci * Math.pow(ECONOMY.incomeLevelGrowth, b.l - 1)) }));
+  if (b.t === 'wonder') u.infoText = t('note.wonder', { p: Math.round(COLONY.wonderBonus * 100 * b.l) });
+  const need = E.upgradeRes(state, b);
+  if (need) notes.push(t('note.res', { need: resText([need]) }));
   u.note = notes.join(' · ');
   hud.showUpgrade(selected, u);
 }
@@ -592,6 +608,7 @@ function warpToNext() {
   const next = nextPlanet(state);
   hud.flight(t('fly.flight', { name: next.name }), PLANET.flightSec, () => {
     flyToNextPlanet(state);
+    resetLive();
     const def = currentPlanet(state);
     applyTheme();
     hud.setResource();
@@ -703,6 +720,7 @@ function travel(p) {
   const def = PLANETS[p];
   hud.flight(t('fly.flight', { name: def.name }), PLANET.flightSec, () => {
     leaveGalaxy();
+    resetLive();
     visiting = home ? -1 : p;
     const town = home ? state.buildings : unpackBuildings(done.b);
     visitTown = home ? null : town;
@@ -733,6 +751,8 @@ function startBeta() {
   state.done.forEach((d) => { beta.towns[d.p] = unpackBuildings(d.b); }); // finished towns are editable copies
   state.coins = BETA_COINS;
   state.earned = Math.max(state.earned, BETA_COINS);   // every building type unlocked
+  state.sci = BETA_COINS;
+  for (const p of PLANETS) state.res[p.id] = BETA_COINS;
   completeShown = true;
   hud.setBeta(true);
   hud.setFly(false);
@@ -751,6 +771,7 @@ function betaGo(p) {
   const def = PLANETS[p];
   hud.flight(t('fly.flight', { name: def.name }), PLANET.flightSec, () => {
     leaveGalaxy();
+    resetLive();
     beta.towns[state.planet] = state.buildings;   // the home town, also while a finished one was being visited
     state.planet = p;
     state.buildings = beta.towns[p] || new Array(slots.length).fill(null);
@@ -816,6 +837,312 @@ function openBeta() {
     tool('🍂', 'season', () => { state.seasonTime = TIMING.seasonSec; }),
     tool('🚪', 'exit', () => { location.reload(); }),
   ]);
+}
+
+// ---------- stage 6: resources, research, empire sheet, residents, events, disasters ----------
+const resIconOf = (id) => PLANETS.find((p) => p.id === id)?.res || '?';
+const resText = (list) => list.filter(Boolean).map((r) => `${resIconOf(r.id)} ${fmt(r.n)}`).join(' + ');
+const fmtSmall = (x) => (x < 10 ? x.toFixed(1) : fmt(x));
+const rand = (a, b) => a + Math.random() * (b - a);
+
+function buildCardState(type, free) {
+  const def = BUILDINGS[type];
+  if (!E.isUnlocked(state, type)) return { state: 'locked' };
+  if (def.limit && E.countOf(state, type) >= def.limit) return { state: 'limit', sub: t('card.limit') };
+  if (type === 'wonder') {
+    const need = E.wonderRes(state);
+    const ok = need.every((r) => (state.res[r.id] || 0) >= r.n);
+    if (!ok) return { state: 'res', sub: resText(need) };
+    return { state: free || state.coins >= E.buildPrice(state, type) ? 'ok' : 'coins', sub: need.length ? resText(need) : t('note.wonder', { p: Math.round(COLONY.wonderBonus * 100) }) };
+  }
+  const sub = def.sci ? t('card.sci', { a: fmtSmall(def.sci) }) : undefined;
+  return { state: free || state.coins >= E.buildPrice(state, type) ? 'ok' : 'coins', sub };
+}
+
+// Second line of the money card: science and the space stock.
+function extraLine() {
+  const parts = [];
+  if (state.sci >= 1 || E.sciRate(state) > 0) parts.push(`🔬 ${fmt(Math.floor(state.sci))}`);
+  for (const p of PLANETS) if ((state.res[p.id] || 0) >= 1) parts.push(`${p.res} ${fmt(Math.floor(state.res[p.id]))}`);
+  return parts.join('  ');
+}
+
+// Empire sheet: research, trade, statistics, skins.
+let empTab = 'research';
+function openEmpire(tab = empTab) {
+  sfx.unlock();
+  if (!hud.sheetKey.startsWith('emp')) select(-1);
+  empTab = tab;
+  hud.showEmpire(empireData());
+}
+function empireData() {
+  const tabs = ['research', 'trade', 'stats', 'skins'].map((id) => ({ id, label: t('emp.' + id) }));
+  const rows = [];
+  let header = '';
+  let key = '';
+  if (empTab === 'research') {
+    header = t('emp.sciLine', { a: fmt(Math.floor(state.sci)), r: fmtSmall(E.sciRate(state)) });
+    for (const x of TECH) {
+      const err = E.canResearch(state, x.id);
+      const done = err === 'done';
+      const need = err === 'need' ? E.techById(x.need) : null;
+      key += err ? err[0] : 'y';
+      rows.push({
+        icon: x.icon, text: x.name, cls: done ? 'done' : need ? 'lock' : '',
+        sub: `${need ? t('emp.needTech', { name: need.name }) + ' · ' : ''}${x.desc} · ${x.res ? t('emp.costRes', { s: fmt(x.sci), r: fmt(x.res) }) : t('emp.cost', { s: fmt(x.sci) })}`,
+        btn: { label: done ? '✔' : need ? '🔒' : t('emp.learn'), disabled: !!err, onClick: () => doResearch(x.id) },
+      });
+    }
+  } else if (empTab === 'trade') {
+    const price = E.sellPrice(state);
+    header = t('emp.tradeSub', { p: resIcon() + ' ' + fmtSmall(price) });
+    const rates = Object.fromEntries(E.colonyRates(state).map((r) => [r.id, r.rate]));
+    for (const p of PLANETS) {
+      const n = state.res[p.id] || 0;
+      if (!(n >= 1) && !rates[p.id]) continue;
+      key += p.id + (n >= 1 ? 1 : 0);
+      rows.push({
+        icon: p.res, text: `${p.resName} · ${p.name}`, sub: t('emp.stock', { n: fmt(Math.floor(n)), r: fmtSmall(rates[p.id] || 0) }),
+        btn: { label: t('emp.sell'), disabled: n < 4, onClick: () => doSell(p.id, n * 0.25) },
+        btn2: { label: t('emp.sellAll'), disabled: n < 1, onClick: () => doSell(p.id, Infinity) },
+      });
+    }
+    if (!rows.length) rows.push({ icon: '🪐', text: t('emp.noRes') });
+  } else if (empTab === 'stats') {
+    const s = state.stats;
+    const hm = (sec) => `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}`;
+    header = '';
+    const stat = (icon, k, v) => rows.push({ icon, text: t('stat.' + k), sub: v, cls: 'stat' });
+    stat('💰', 'earnedAll', fmt(s.earnedAll || state.earned));
+    stat('📈', 'rate', fmtSmall(E.totalIncome(state, slots)) + t('perSec'));
+    stat('🔬', 'sci', `${fmt(Math.floor(state.sci))} · +${fmtSmall(E.sciRate(state))}${t('perSec')}`);
+    stat('⏱️', 'play', hm(state.playTime));
+    stat('🏗️', 'built', fmt(s.built));
+    stat('⬆️', 'upgrades', fmt(s.upgrades));
+    stat('👆', 'taps', fmt(s.taps));
+    stat('☄️', 'comets', fmt(s.comets));
+    stat('🛸', 'events', fmt(s.events));
+    stat('🧑', 'residents', fmt(s.residents));
+    stat('🛡️', 'disasters', fmt(s.disasters));
+    stat('🪐', 'planets', `${state.done.length} / ${PLANETS.length}`);
+    stat('🧠', 'tech', `${state.tech.length} / ${TECH.length}`);
+    const by = E.incomeByType(state, slots);
+    for (const type of BUILDING_ORDER) if (by[type] > 0) rows.push({ icon: BUILDINGS[type].icon, text: `${t('stat.byType')}: ${BUILDINGS[type].name}`, sub: fmtSmall(by[type]) + t('perSec'), cls: 'stat' });
+    key = Object.keys(by).join();
+  } else {
+    header = t('emp.skinsSub');
+    for (const sk of SKINS) {
+      const open = sk.test(state);
+      const on = state.skin === sk.id;
+      key += (open ? 1 : 0) + (on ? 'o' : '');
+      rows.push({
+        icon: open ? sk.icon : '🔒', text: sk.name, sub: sk.desc, cls: on ? 'on' : open ? '' : 'lock',
+        btn: { label: on ? t('emp.skinOn') : t('emp.skinPick'), disabled: !open || on, onClick: () => pickSkin(sk.id) },
+      });
+    }
+  }
+  return { tab: empTab, tabs, rows, header, key };
+}
+function doResearch(id) {
+  if (E.research(state, id)) { sfx.error(); return; }
+  const x = E.techById(id);
+  hud.toast(`${x.icon} ${x.name}: ${x.desc}`);
+  sfx.upgrade();
+  refreshPanel();
+  openEmpire();
+  save();
+}
+function doSell(id, n) {
+  const got = E.sell(state, id, n);
+  if (!got) return;
+  state.stats.sold = (state.stats.sold || 0) + got;
+  hud.toast(t('emp.sold', { a: resIcon() + ' ' + fmt(got) }));
+  sfx.coin();
+  openEmpire();
+  save();
+}
+function pickSkin(id) {
+  const sk = skinOf(id);
+  if (!sk.test(state)) return;
+  state.skin = id;
+  world.setSkin(sk.mats);
+  sfx.chest();
+  openEmpire();
+  save();
+}
+
+// Timers and the live state of events (not saved: a reload simply starts the timers over).
+const live = {
+  ev: EVENTS.firstSec, aurora: 0,
+  dis: DISASTER.firstSec, disaster: null,   // { kind, left }
+  resT: RESIDENTS.firstSec, req: null, reqUntil: 0,
+};
+const calm = () => !hud.modalOpen && !galaxy.active && visiting < 0 && !flying && !beta.on;
+
+function liveTick(dt) {
+  const built = E.builtCount(state);
+  // Aurora: a temporary income multiplier.
+  if (live.aurora > 0) { live.aurora -= dt; if (live.aurora <= 0) { state.eventMul = 1; setFx(); } }
+  // Random events.
+  if (calm() && built >= EVENTS.minBuilt) {
+    live.ev -= dt;
+    if (live.ev <= 0) { live.ev = rand(EVENTS.gapMin, EVENTS.gapMax) * E.fx(state, 'events'); startEvent(); }
+  }
+  // Disasters.
+  if (live.disaster) {
+    live.disaster.left -= dt;
+    state.disasterMul = disasterMul();
+    if (live.disaster.left <= 0) endDisaster(true);
+  } else if (calm() && built >= DISASTER.minBuilt) {
+    live.dis -= dt;
+    if (live.dis <= 0) startDisaster();
+  }
+  // Residents.
+  if (live.req) {
+    const b = state.buildings[live.req.slot];
+    if (!b || (!live.req.accepted && time > live.reqUntil)) live.req = null;
+  } else if (calm() && built >= RESIDENTS.minBuilt) {
+    live.resT -= dt;
+    if (live.resT <= 0) {
+      live.resT = rand(RESIDENTS.gapMin, RESIDENTS.gapMax);
+      live.req = makeRequest(state, slots);
+      live.reqUntil = time + RESIDENTS.waitSec;
+    }
+  }
+  placeResident();
+  if (live.disaster) {
+    const d = live.disaster;
+    const cost = stopCost();
+    hud.setDisaster({
+      text: t('dis.card', { icon: DISASTER.icons[d.kind], name: t('dis.' + d.kind), p: Math.round((1 - state.disasterMul) * 100), t: Math.ceil(d.left) }),
+      stop: state.disasterMul < 1 ? t('dis.stop', { c: resIcon() + ' ' + fmt(cost) }) : '', can: state.coins >= cost,
+    });
+  }
+}
+
+function setFx() {
+  const fx = live.disaster ? live.disaster.kind : live.aurora > 0 ? 'aurora' : '';
+  if (fx) document.body.dataset.fx = fx; else delete document.body.dataset.fx;
+}
+
+const eventReward = (sec, min) => Math.max(min, baseRate() * sec) * E.fx(state, 'comet');
+function catchFlyer(x, y, amount) {
+  E.earn(state, amount);
+  state.stats.events++;
+  hud.float(x, y, '+' + fmt(amount), 'big');
+  sfx.chest();
+}
+function startEvent() {
+  const W = window.innerWidth, H = window.innerHeight;
+  const kind = ['ufo', 'meteors', 'aurora'][Math.floor(Math.random() * 3)];
+  if (kind === 'ufo') {
+    hud.toast(t('ev.ufo'));
+    const ltr = Math.random() < 0.5;
+    hud.flyer({ icon: '🛸', x0: ltr ? -40 : W + 40, y0: H * rand(0.25, 0.45), x1: ltr ? W + 40 : -40, y1: H * rand(0.2, 0.5), sec: EVENTS.ufoSec,
+      onTap: (x, y) => catchFlyer(x, y, eventReward(EVENTS.ufoRewardSec, 25)) });
+    sfx.comet();
+  } else if (kind === 'meteors') {
+    hud.toast(t('ev.meteors'));
+    for (let i = 0; i < EVENTS.meteors; i++) {
+      setTimeout(() => {
+        const x0 = W * rand(0.15, 1.05);
+        hud.flyer({ icon: '☄️', cls: 'small', x0, y0: -40, x1: x0 - W * 0.35, y1: H + 40, sec: EVENTS.meteorSec * rand(0.55, 0.8),
+          onTap: (x, y) => catchFlyer(x, y, eventReward(EVENTS.meteorRewardSec, 5)) });
+      }, i * 700);
+    }
+    sfx.comet();
+  } else {
+    live.aurora = EVENTS.auroraSec;
+    state.eventMul = EVENTS.auroraMul;
+    state.stats.events++;
+    hud.banner(t('ev.aurora'), t('ev.auroraSub', { m: EVENTS.auroraMul, s: EVENTS.auroraSec }));
+    sfx.upgrade();
+    setFx();
+  }
+}
+
+function disasterMul() {
+  let power = 0;
+  for (const b of state.buildings) if (b && b.t === 'power') power += b.l;
+  const protection = Math.min(1, E.fx(state, 'shield') + power * DISASTER.powerShield);
+  return 1 - DISASTER.loss * (1 - protection);
+}
+const stopCost = () => Math.ceil(Math.max(20, baseRate() * DISASTER.stopRateSec));
+function startDisaster() {
+  const kind = DISASTER.kinds[currentPlanet(state).id] || 'storm';
+  live.disaster = { kind, left: DISASTER.sec };
+  state.disasterMul = disasterMul();
+  const name = `${DISASTER.icons[kind]} ${t('dis.' + kind)}`;
+  hud.banner(name, state.disasterMul < 1 ? t('dis.start', { p: Math.round((1 - state.disasterMul) * 100) }) : t('dis.protected'));
+  sfx.error();
+  setFx();
+}
+function endDisaster(survived) {
+  const d = live.disaster;
+  if (!d) return;
+  live.disaster = null;
+  live.dis = rand(DISASTER.gapMin, DISASTER.gapMax);
+  state.disasterMul = 1;
+  hud.setDisaster(null);
+  setFx();
+  if (survived) {
+    state.stats.disasters++;
+    hud.toast(t('dis.over', { icon: DISASTER.icons[d.kind], name: t('dis.' + d.kind) }));
+  }
+}
+function stopDisaster() {
+  if (!live.disaster) return;
+  const cost = stopCost();
+  if (state.coins < cost) { sfx.error(); hud.toast(t('toast.noCoins')); return; }
+  state.coins -= cost;
+  state.stats.disasters++;
+  hud.toast(t('dis.protected'));
+  sfx.upgrade();
+  endDisaster(false);
+  save();
+}
+// A planet change (flight, visit, beta) ends whatever was going on.
+function resetLive() {
+  if (live.disaster) endDisaster(false);
+  live.aurora = 0;
+  state.eventMul = 1;
+  live.req = null;
+  hud.clearFlyers();
+  setFx();
+}
+
+function placeResident() {
+  const r = live.req;
+  if (!r || !calm() || selected >= 0) { hud.placeResident(null); return; }
+  world.slotScreen(r.slot, world.buildingTop(r.slot) + 0.5, scr);
+  if (scr.facing < 0.25) { hud.placeResident(null); return; }
+  const done = r.accepted && requestDone(state, slots, r);
+  const icon = r.k === 'gift' ? '🎁' : done ? '✅' : r.accepted ? (r.k === 'near' ? BUILDINGS[r.t].icon : '⬆️') : '💬';
+  hud.placeResident({ x: scr.x, y: scr.y, icon, ready: done });
+}
+function residentTap() {
+  const r = live.req;
+  if (!r) return;
+  sfx.unlock();
+  if (r.accepted && requestDone(state, slots, r)) {
+    const amount = Math.max(RESIDENTS.rewardMin, baseRate() * (r.k === 'gift' ? RESIDENTS.giftSec : RESIDENTS.rewardSec));
+    live.req = null;
+    E.earn(state, amount);
+    state.stats.residents++;
+    world.burstCoins(r.slot, 10);
+    hud.toast(t('rq.thanks', { a: resIcon() + ' ' + fmt(amount) }));
+    sfx.chest();
+    save();
+    return;
+  }
+  if (r.accepted) { hud.toast(t('rq.wait', { text: requestText(r) })); sfx.tap(); return; }
+  hud.modal({
+    icon: '🧑', title: t('rq.title'), text: requestText(r),
+    buttons: [
+      { label: t('rq.decline'), kind: 'plain', onClick: () => { live.req = null; } },
+      { label: t('rq.accept'), kind: 'primary', onClick: () => { r.accepted = true; } },
+    ],
+  });
 }
 
 function checkRetention() {
@@ -956,6 +1283,7 @@ function frame(now) {
   }
   controls.update(dt);
   updateComet(dt);
+  liveTick(dt);
 
   if (selected < 0 && visiting < 0 && !galaxy.active && E.builtCount(state) === 0) world.setRing(suggestSlot(), true);
 
@@ -969,6 +1297,7 @@ function frame(now) {
     panelTimer = 0;
     refreshPanel();
     hud.setFlare(flareOffer(state), state.boostLeft);
+    hud.setExtra(extraLine());
   }
 
   retentionTimer += dt;
@@ -976,6 +1305,7 @@ function frame(now) {
     retentionTimer = 0;
     checkRetention();
     if (!beta.on) tryDaily();
+    if (hud.sheetKey.startsWith('emp')) hud.showEmpire(empireData());
   }
 
   saveTimer += dt;

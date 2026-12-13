@@ -16,10 +16,10 @@ const KINDS = {
     weight: 1.4,
     can: (s) => builtCount(s) < s.buildings.length - 1,
     make: (s, rnd) => {
-      const open = BUILDING_ORDER.filter((t) => isUnlocked(s, t));
+      const open = BUILDING_ORDER.filter((t) => isUnlocked(s, t) && !BUILDINGS[t].limit);
       const t = open[Math.floor(rnd() * open.length)];
       const free = s.buildings.length - builtCount(s);
-      return { t, need: Math.max(1, Math.min(free, t === 'factory' || t === 'shop' ? 1 : 2 + Math.floor(rnd() * 2))) };
+      return { t, need: Math.max(1, Math.min(free, BUILDINGS[t].cost >= 1750 ? 1 : 2 + Math.floor(rnd() * 2))) };
     },
     have: (s, q) => (s.stats.builtBy[q.t] || 0) - q.base,
     base: (s, q) => s.stats.builtBy[q.t] || 0,
