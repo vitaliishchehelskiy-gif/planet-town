@@ -110,24 +110,24 @@ export function createWorld(canvas, slots, planetDef) {
     if (!on) return;
     let sd = 99;
     const rand = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-    const N = 800;
+    const N = 1200;
     belt = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0), new THREE.MeshLambertMaterial({ color: '#ffffff' }), N);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), e = new THREE.Euler();
     for (let i = 0; i < N; i++) {
       let r;
-      do { r = R * (1.55 + rand() * 0.7); } while (r > R * 1.9 && r < R * 1.98); // the Cassini gap
+      do { r = R * (1.72 + rand() * 0.36); } while (r > R * 1.89 && r < R * 1.93); // the Cassini gap
       const a = rand() * Math.PI * 2;
-      p.set(Math.cos(a) * r, (rand() - 0.5) * 0.12, Math.sin(a) * r);
+      p.set(Math.cos(a) * r, (rand() - 0.5) * 0.06, Math.sin(a) * r);
       q.setFromEuler(e.set(rand() * 6.28, rand() * 6.28, rand() * 6.28));
-      const k = rand() < 0.04 ? 2.6 + rand() * 1.5 : 0.4 + rand() * 1.3;
+      const k = rand() < 0.03 ? 1.8 + rand() * 1.2 : 0.3 + rand() * 0.9;
       s.set(k, k * (0.6 + rand() * 0.5), k);
       belt.setMatrixAt(i, m.compose(p, q, s));
       belt.setColorAt(i, c.setHSL(0.72 + rand() * 0.25, 0.55, 0.78 + rand() * 0.18));
     }
-    const disc = new THREE.Mesh(new THREE.RingGeometry(R * 1.5, R * 2.3, 96, 1).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#e6d4ff', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+    const disc = new THREE.Mesh(new THREE.RingGeometry(R * 1.7, R * 2.1, 128, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#e6d4ff', transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false }));
     belt.add(disc);
-    belt.rotation.set(0.42, 0, 0);
+    belt.rotation.set(1.0, 0, 0); // almost facing the camera: frames the town instead of covering it
     scene.add(belt);
   }
   function buildLand(def) {

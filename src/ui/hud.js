@@ -461,7 +461,8 @@ export function createHud(root, actions) {
         b.hidden = s.behind;
         const half = b.offsetWidth / 2 + 6; // keep the label on screen
         const x = Math.min(Math.max(s.x, half), window.innerWidth - half);
-        b.style.transform = `translate(${x.toFixed(1)}px, ${(s.y + Math.max(12, s.r) + 8).toFixed(1)}px) translateX(-50%)`;
+        const y = Math.min(s.y + Math.max(12, s.r) + 8, window.innerHeight - b.offsetHeight - 8);
+        b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`;
         b.classList.toggle('sel', p === selected);
       });
     },

@@ -15,7 +15,7 @@ const ORBITS = [
   { r: 50, a: 4.1, size: 7.5, kind: 2, atmo: '#ffd8a8', ring: true },
   { r: 66, a: 5.6, size: 2.6, kind: 3, atmo: '#c5d4ff' },
   { r: 13, a: 3.3, size: 4.2, kind: 4, atmo: '#ff6a2a' },
-  { r: 82, a: 1.6, size: 6.4, kind: 5, atmo: '#e0c4ff', ring: true, ringBig: true },
+  { r: 82, a: 1.6, size: 6.4, kind: 5, atmo: '#e0c4ff', ring: true, ringBig: true, ringColor: '#d8c4ff' },
   { r: 58, a: 0.2, size: 2.2, kind: 6, atmo: '#7fe8ff' },
 ];
 const OPEN_SEC = 1.7;
@@ -139,7 +139,7 @@ export function createGalaxy(world) {
     mesh.rotation.z = 0.2;
     if (o.ring) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(o.size * 1.35, o.size * (o.ringBig ? 2.4 : 1.9), 96, 1),
-        new THREE.MeshBasicMaterial({ color: '#d9c09a', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+        new THREE.MeshBasicMaterial({ color: o.ringColor || '#d9c09a', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = Math.PI / 2;
       ring.userData.o = 0.35;
       mesh.add(ring);
@@ -247,7 +247,7 @@ export function createGalaxy(world) {
     out.t.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     let span = 0;
     pos.forEach((q, i) => { span = Math.max(span, Math.hypot(q.x - out.t.x, q.z - out.t.z) + ORBITS[i].size * 1.9 + 4); });
-    const dist = (span / Math.sin(Math.min(vfov, hfov) / 2)) * 0.8 * world.zoom;
+    const dist = (span / Math.sin(Math.min(vfov, hfov) / 2)) * 0.95 * world.zoom; // room for the near planets when turned
     const away = tmp.set(0, 0, 0).sub(center).normalize();
     away.applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
     out.p.copy(away).multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch)).multiplyScalar(dist).add(out.t);

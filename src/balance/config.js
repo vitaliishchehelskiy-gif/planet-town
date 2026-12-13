@@ -75,7 +75,8 @@ export const BUILDINGS = Object.freeze({
   wonder:   building({ id: 'wonder',   cost: 150000, income: 0,  unlock: 140000, season: null, limit: 1 }),
 });
 
-export const BUILDING_ORDER = Object.freeze(['house', 'farm', 'park', 'shop', 'factory', 'school', 'hospital', 'power', 'port', 'wonder']);
+// By unlock threshold: the build card, "earn N to open the next" hint and quests follow this order.
+export const BUILDING_ORDER = Object.freeze(['house', 'farm', 'park', 'school', 'shop', 'hospital', 'factory', 'power', 'port', 'wonder']);
 export const BASE_TYPES = Object.freeze(['house', 'farm', 'park', 'shop', 'factory']);
 
 // ---------- Stage 6: neighbourhood ----------

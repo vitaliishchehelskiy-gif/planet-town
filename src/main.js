@@ -773,6 +773,7 @@ function betaGo(p) {
     leaveGalaxy();
     resetLive();
     beta.towns[state.planet] = state.buildings;   // the home town, also while a finished one was being visited
+    const fresh = !beta.towns[p];                 // first look at this planet: show every building at once
     state.planet = p;
     state.buildings = beta.towns[p] || new Array(slots.length).fill(null);
     visiting = -1;
@@ -785,6 +786,7 @@ function betaGo(p) {
     seasons.setPlanet(def);
     life.setPlanet(def);
     for (let i = 0; i < slots.length; i++) world.syncBuilding(i, state.buildings[i], false);
+    if (fresh) betaShowcase();
     world.setRing(-1, false);
     const first = state.buildings.findIndex(Boolean);
     world.pivot.quaternion.copy(world.focusQuaternion(first >= 0 ? first : 11, new THREE.Quaternion()));
