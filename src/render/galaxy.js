@@ -14,9 +14,9 @@ const ORBITS = [
   { r: 34, a: 2.5, size: 3.6, kind: 1, atmo: '#ffb08a' },
   { r: 50, a: 4.1, size: 7.5, kind: 2, atmo: '#ffd8a8', ring: true },
   { r: 66, a: 5.6, size: 2.6, kind: 3, atmo: '#c5d4ff' },
-  { r: 13, a: 3.3, size: 4.2, kind: 4, atmo: '#ffd27a' },
-  { r: 82, a: 1.6, size: 6.4, kind: 5, atmo: '#f4e0b0', ring: true, ringBig: true },
-  { r: 58, a: 0.2, size: 2.2, kind: 6, atmo: '#a5e8ff' },
+  { r: 13, a: 3.3, size: 4.2, kind: 4, atmo: '#ff6a2a' },
+  { r: 82, a: 1.6, size: 6.4, kind: 5, atmo: '#e0c4ff', ring: true, ringBig: true },
+  { r: 58, a: 0.2, size: 2.2, kind: 6, atmo: '#7fe8ff' },
 ];
 const OPEN_SEC = 1.7;
 const DIVE_SEC = 1.25;
@@ -34,6 +34,7 @@ const globeFrag = /* glsl */ `
 uniform int uKind; uniform vec3 uLight; uniform vec3 uAtmo; uniform float uFade; uniform float uTime;
 varying vec3 vD; varying vec3 vWN; varying vec3 vWP;
 ${NOISE}
+vec3 gGlow = vec3(0.0); // self-lit (Venus lava), not shaded by the sun
 vec3 surface(vec3 d) {
   if (uKind == 0) { // Earth: oceans, continents, ice caps, clouds
     float c = sFbm(d * 2.1 + 3.0) + 0.25 * sFbm(d * 6.0);
@@ -61,19 +62,25 @@ vec3 surface(vec3 d) {
     float s = smoothstep(0.32, 0.18, length(q));
     return mix(col, vec3(0.72, 0.24, 0.12), s);
   }
-  if (uKind == 4) { // Venus: swirling sulphur clouds
-    float sw = sFbm(d * 2.5 + vec3(uTime * 0.015, 0.0, 0.0) + 0.6 * sin(d.y * 6.0));
-    return mix(vec3(0.78, 0.55, 0.22), vec3(1.0, 0.9, 0.62), sw);
+  if (uKind == 4) { // Venus: black basalt with glowing lava rivers
+    vec3 col = mix(vec3(0.08, 0.05, 0.04), vec3(0.22, 0.14, 0.1), sFbm(d * 3.0));
+    float lava = 1.0 - smoothstep(0.0, 0.05, abs(sNoise(d * 4.0) - 0.5));
+    lava = max(lava, 1.0 - smoothstep(0.0, 0.03, abs(sNoise(d * 9.0 + 3.0) - 0.5)) * 0.7);
+    gGlow = vec3(1.0, 0.32, 0.05) * lava * (0.8 + 0.2 * sin(uTime * 1.5));
+    return col;
   }
-  if (uKind == 5) { // Saturn: soft pale belts
+  if (uKind == 5) { // Saturn: candy pastel belts, lavender to pink to mint
     float lat = d.y + 0.03 * sFbm(d * 5.0 + vec3(uTime * 0.01, 0.0, 0.0));
     float belt = 0.5 + 0.5 * sin(lat * 3.1416 * 6.0);
-    return mix(vec3(0.76, 0.64, 0.44), vec3(0.97, 0.92, 0.8), belt);
+    vec3 col = mix(vec3(0.66, 0.56, 0.92), vec3(1.0, 0.82, 0.92), belt);
+    return mix(col, vec3(0.66, 0.94, 0.86), smoothstep(0.6, 0.9, sin(lat * 3.1416 * 2.0 + 1.0)) * 0.5);
   }
-  if (uKind == 6) { // Europa: white ice with brown cracks
-    vec3 col = mix(vec3(0.82, 0.88, 0.92), vec3(0.97, 0.98, 1.0), sFbm(d * 3.0));
-    float cr = 1.0 - smoothstep(0.0, 0.035, abs(sNoise(d * 6.0) - 0.5)) ;
-    return mix(col, vec3(0.55, 0.36, 0.24), cr * 0.85);
+  if (uKind == 6) { // Europa: cream ice, rust lineae, turquoise rifts
+    vec3 col = mix(vec3(0.9, 0.86, 0.8), vec3(0.99, 0.97, 0.94), sFbm(d * 3.0));
+    float cr = 1.0 - smoothstep(0.0, 0.04, abs(sNoise(d * 5.0) - 0.5));
+    float cr2 = 1.0 - smoothstep(0.0, 0.03, abs(sNoise(d * 8.0 + 4.0) - 0.5));
+    col = mix(col, vec3(0.6, 0.34, 0.2), max(cr, cr2 * 0.7) * 0.85);
+    return mix(col, vec3(0.1, 0.7, 0.75), smoothstep(0.66, 0.72, sFbm(d * 2.0 + 9.0)));
   }
   // Pluto: beige ice, dark reddish tholins, the bright heart
   vec3 col = mix(vec3(0.62, 0.5, 0.4), vec3(0.86, 0.8, 0.72), sFbm(d * 3.0));
@@ -89,6 +96,7 @@ void main() {
   vec3 col = surface(vD) * (0.05 + 1.15 * lam);
   float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col += uAtmo * rim * (0.15 + 0.9 * lam);
+  col += gGlow;
   gl_FragColor = vec4(col, uFade);
   #include <colorspace_fragment>
 }`;

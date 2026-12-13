@@ -22,14 +22,13 @@ const LAND = {
   mars:    { lot: '#b77a56', rockA: [0.36, 0.15, 0.08], rockB: [0.58, 0.28, 0.16], cap: [0.92, 0.84, 0.78], grain: 1, coin: '#e8703a', coinGlow: '#7a2a08' },
   jupiter: { lot: '#aeb8c6', rockA: [0.62, 0.42, 0.28], rockB: [0.82, 0.66, 0.5], cap: [1, 0.94, 0.86], grain: 0.2, coin: '#8ff3ff', coinGlow: '#1c7ed6' },
   pluto:   { lot: '#cdd8e8', rockA: [0.3, 0.33, 0.42], rockB: [0.52, 0.56, 0.66], cap: [1, 1, 1], grain: 0.75, coin: '#b5f5ff', coinGlow: '#3bc9db' },
-  // style: which ground shader look the planet borrows.
-  venus:   { style: 'mars', lot: '#d9b26a', rockA: [0.42, 0.3, 0.12], rockB: [0.7, 0.55, 0.26], cap: [1, 0.9, 0.6], grain: 1, coin: '#ffe066', coinGlow: '#c08a00' },
-  saturn:  { style: 'jupiter', lot: '#c8bfae', rockA: [0.66, 0.58, 0.42], rockB: [0.86, 0.8, 0.66], cap: [1, 0.97, 0.9], grain: 0.15, coin: '#e9d8ff', coinGlow: '#9775fa' },
-  europa:  { style: 'pluto', lot: '#d6e4ee', rockA: [0.42, 0.3, 0.22], rockB: [0.7, 0.62, 0.55], cap: [1, 1, 1], grain: 0.6, coin: '#a5f3fc', coinGlow: '#1098ad' },
+  venus:   { lot: '#3a2a26', rockA: [0.1, 0.07, 0.06], rockB: [0.24, 0.16, 0.12], cap: [1, 0.42, 0.1], grain: 0.8, coin: '#ffe066', coinGlow: '#c08a00' },
+  saturn:  { lot: '#e6dcf5', rockA: [0.62, 0.52, 0.8], rockB: [0.86, 0.74, 0.95], cap: [1, 0.95, 1], grain: 0.5, coin: '#e9d8ff', coinGlow: '#9775fa' },
+  europa:  { lot: '#f2ece2', rockA: [0.55, 0.3, 0.18], rockB: [0.8, 0.6, 0.45], cap: [1, 1, 1], grain: 0.6, coin: '#a5f3fc', coinGlow: '#1098ad' },
 };
 
 // planetDef: an entry of config PLANETS (relief and river of the land built first).
-const STYLE = ['earth', 'mars', 'jupiter', 'pluto']; // ground shader uStyle
+const STYLE = ['earth', 'mars', 'jupiter', 'pluto', 'venus', 'saturn', 'europa']; // ground shader uStyle
 
 export function createWorld(canvas, slots, planetDef) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -104,6 +103,33 @@ export function createWorld(canvas, slots, planetDef) {
     o.geometry?.dispose();
     if (o.material && o.material !== planetMat) [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); });
   });
+  // Saturn: a belt of pastel ice chunks and a faint dust disc around the planet, slowly turning.
+  let belt = null;
+  function buildBelt(on) {
+    if (belt) { scene.remove(belt); disposeTree(belt); belt = null; }
+    if (!on) return;
+    let sd = 99;
+    const rand = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const N = 800;
+    belt = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0), new THREE.MeshLambertMaterial({ color: '#ffffff' }), N);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), e = new THREE.Euler();
+    for (let i = 0; i < N; i++) {
+      let r;
+      do { r = R * (1.55 + rand() * 0.7); } while (r > R * 1.9 && r < R * 1.98); // the Cassini gap
+      const a = rand() * Math.PI * 2;
+      p.set(Math.cos(a) * r, (rand() - 0.5) * 0.12, Math.sin(a) * r);
+      q.setFromEuler(e.set(rand() * 6.28, rand() * 6.28, rand() * 6.28));
+      const k = rand() < 0.04 ? 2.6 + rand() * 1.5 : 0.4 + rand() * 1.3;
+      s.set(k, k * (0.6 + rand() * 0.5), k);
+      belt.setMatrixAt(i, m.compose(p, q, s));
+      belt.setColorAt(i, c.setHSL(0.72 + rand() * 0.25, 0.55, 0.78 + rand() * 0.18));
+    }
+    const disc = new THREE.Mesh(new THREE.RingGeometry(R * 1.5, R * 2.3, 96, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#e6d4ff', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+    belt.add(disc);
+    belt.rotation.set(0.42, 0, 0);
+    scene.add(belt);
+  }
   function buildLand(def) {
     if (planet) { pivot.remove(planet, water.mesh); disposeTree(planet); disposeTree(water.mesh); }
     landId = LAND[def.id] ? def.id : 'earth';
@@ -188,8 +214,10 @@ export function createWorld(canvas, slots, planetDef) {
     // River and ponds (a dry canyon or no bed at all: no water).
     water = createWater(R, terrain);
     const wk = def.river?.water ?? 'river';
-    water.mesh.visible = wk === 'river' || wk === 'ice';
+    water.mesh.visible = wk === 'river' || wk === 'ice' || wk === 'lava' || wk === 'ocean';
+    water.setKind(wk);
     pivot.add(water.mesh);
+    buildBelt(def.id === 'saturn');
   }
   buildLand(planetDef);
 
@@ -485,6 +513,7 @@ export function createWorld(canvas, slots, planetDef) {
     groundUni.uTime.value = time;
     if (env) updateGlow(env.lightDir, env.day);
     water.update(time, env, camera);
+    if (belt) belt.rotation.y = time * 0.025;
     updateSmoke(dt);
     for (const v of views) {
       if (!v) continue;

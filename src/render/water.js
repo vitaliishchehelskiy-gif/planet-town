@@ -104,6 +104,7 @@ export function createWater(R, terrain) {
       uTime: { value: 0 },
       uDay: { value: 1 },
       uIce: { value: 0 },
+      uLava: { value: 0 }, uOcean: { value: 0 },
       uLight: { value: new THREE.Vector3(0, 0, 1) },
       uDeep: { value: new THREE.Color('#123c4a') },
       uMid: { value: new THREE.Color('#1f6873') },
@@ -124,7 +125,7 @@ export function createWater(R, terrain) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uDay; uniform float uIce; uniform vec3 uLight;
+      uniform float uTime; uniform float uDay; uniform float uIce; uniform vec3 uLight; uniform float uLava; uniform float uOcean;
       uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uShallow; uniform vec3 uBed; uniform vec3 uSky; uniform vec3 uIceCol;
       varying float vEdge; varying float vSide; varying float vFlow; varying float vPond; varying float vSpeed;
       varying vec3 vP; varying vec3 vN; varying vec3 vView;
@@ -184,10 +185,27 @@ export function createWater(R, terrain) {
         vec3 ice = uIceCol * (0.86 + 0.14 * n3a(vP * 9.0)) * (1.0 - 0.25 * crack) * mix(0.35, 1.0, uDay);
         col = mix(col, ice, uIce);
 
+        // Open ocean (Europa): glowing plankton sparks in the dark under the ice-world sky.
+        col += vec3(0.1, 0.75, 0.85) * uOcean * (1.0 - uDay * 0.7) * smoothstep(0.7, 0.95, n3a(qb * 1.7 + t * 0.1)) * 0.6;
+        col += vec3(0.0, 0.25, 0.3) * uOcean * depth * 0.4;
+
+        // Lava (Venus): dark cooling crust plates drift on a molten glowing flow; bright in the channel, by day and night.
+        if (uLava > 0.5) {
+          vec3 q = vec3((vFlow - t * 0.09 * vSpeed) * 2.2, vSide * 4.0, t * 0.03);
+          float m = n3a(q * 1.4 + 3.0) * 0.6 + n3a(q * 3.6) * 0.4;
+          float crust = smoothstep(0.48, 0.62, m + 0.25 * e);
+          float heat = clamp(depth * 0.9 + 0.3 * n3a(q * 2.5 + 9.0), 0.0, 1.0);
+          vec3 hot = mix(vec3(1.4, 0.22, 0.02), vec3(2.2, 1.3, 0.35), heat);
+          vec3 rock = vec3(0.09, 0.06, 0.05) * (0.7 + 0.6 * n3a(q * 9.0)) + hot * 0.05;
+          col = mix(hot, rock, crust);
+          col += hot * 0.35 * (1.0 - crust) * (0.5 + 0.5 * sin(t * 1.3 + vFlow * 6.0));
+        }
+
         // Clear shallows: the water thins out over the bed and fades into the bank.
         float alpha = mix(0.72, 0.96, smoothstep(0.0, 0.55, depth)) + fres * 0.3;
         alpha = clamp(alpha, 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, e));
         alpha = mix(alpha, 1.0 - smoothstep(0.85, 1.0, e), uIce);
+        alpha = mix(alpha, 1.0 - smoothstep(0.88, 1.0, e), uLava);
         gl_FragColor = vec4(col, alpha);
         #include <colorspace_fragment>
       }`,
@@ -205,6 +223,7 @@ export function createWater(R, terrain) {
   mesh.add(reeds.mesh);
 
   const lv = new THREE.Vector3();
+  let kind = 'river';
   return {
     mesh,
     // env: { lightDir (world), day }; ice 0..1 set by the seasons module.
@@ -217,7 +236,23 @@ export function createWater(R, terrain) {
         mat.uniforms.uLight.value.copy(lv);
       }
     },
+    // kind: config river.water ('lava', 'ocean' never freeze; the ocean gets deep turquoise colours).
+    setKind(k) {
+      kind = k;
+      mat.uniforms.uLava.value = k === 'lava' ? 1 : 0;
+      mat.uniforms.uOcean.value = k === 'ocean' ? 1 : 0;
+      if (k === 'ocean') {
+        mat.uniforms.uDeep.value.set('#032c66');
+        mat.uniforms.uMid.value.set('#0b86b0');
+        mat.uniforms.uShallow.value.set('#36d8d2');
+        mat.uniforms.uBed.value.set('#cdeee6');
+        mat.uniforms.uSky.value.set('#9fe6ff');
+      }
+      reeds.mesh.visible = k === 'river' || k === 'ice';
+      if (k === 'lava' || k === 'ocean') this.setIce(0);
+    },
     setIce(v) {
+      if (kind === 'lava' || kind === 'ocean') v = 0;
       mat.uniforms.uIce.value = v;
       reeds.setDry(v);
     },

@@ -167,13 +167,14 @@ uniform vec3 uRockA; uniform vec3 uRockB; uniform vec3 uCap; uniform float uGrai
 uniform float uTime;
 #endif
 #if defined(GROUND_TERRAIN) || defined(GROUND_LOT)
-uniform float uStyle; // 0 earth, 1 mars, 2 jupiter, 3 pluto
+uniform float uStyle; // 0 earth, 1 mars, 2 jupiter, 3 pluto, 4 venus, 5 saturn, 6 europa
 #endif
 ${NOISE}
 float sRock = 0.0;
 float sWet = 0.0;
 float sStyleH = 0.0; // extra bump height from the planet's own surface pattern
 float sSpec = 0.0; float sShine = 30.0; // shine of the ground: wet river beds, ice
+vec3 sGlow = vec3(0.0); // self-lit ground (lava cracks on Venus), added after lighting
 // Noise octave that fades to grey once it gets finer than a pixel: no shimmering grain in the distance.
 float aaS(vec3 q) { return mix(sNoise(q), 0.5, smoothstep(0.35, 0.9, length(fwidth(q)))); }
 // Cellular noise: x = distance to the nearest feature point, y = to the second nearest (cell borders: y - x → 0).
@@ -188,7 +189,70 @@ vec2 sCell(vec3 p) {
   }
   return vec2(d1, d2);
 }
+// Cellular noise with the nearest cell's random id in z.
+vec3 sCellId(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  float d1 = 8.0, d2 = 8.0, id = 0.0;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec3 g = vec3(float(x), float(y), float(z));
+    vec3 o = vec3(sHash(i + g), sHash(i + g + 31.7), sHash(i + g + 71.3));
+    float d = length(g + o - f);
+    if (d < d1) { d2 = d1; d1 = d; id = sHash(i + g + 5.3); } else if (d < d2) d2 = d;
+  }
+  return vec3(d1, d2, id);
+}
 #ifdef GROUND_TERRAIN
+// Venus: black basalt plates split by glowing lava seams, yellow sulphur vents.
+// Saturn: a pastel crystal mosaic (lavender, pink, mint, peach facets) under soft latitude bands, glittering.
+// Europa: cream-white ice criss-crossed by long rust-brown double-ridged cracks (lineae), chaos patches.
+vec3 otherWorlds(vec3 base, vec3 p, float fine) {
+  if (uStyle < 4.5) {
+    vec2 cl = sCell(p * 1.5);
+    float seam = 1.0 - smoothstep(0.0, 0.07, cl.y - cl.x);
+    vec2 cf = sCell(p * 4.5 + 7.0);
+    float crack = (1.0 - smoothstep(0.0, 0.04, cf.y - cf.x)) * smoothstep(0.45, 0.65, sNoise(p * 1.7));
+    float hot = smoothstep(0.38, 0.62, sNoise(p * 0.7 + 2.0));
+    vec3 c = base * (0.6 + 0.6 * sFbm(p * 2.2)) * (0.85 + 0.3 * fine);
+    float sul = smoothstep(0.78, 0.88, sFbm(p * 1.9 + 13.0));
+    c = mix(c, vec3(0.86, 0.74, 0.22) * (0.8 + 0.3 * fine), sul * 0.75);
+    c = mix(c, c * 0.35, seam);
+    float pulse = 0.75 + 0.25 * sin(uTime * 1.7 + dot(p, vec3(2.3, 1.7, 3.1)));
+    sGlow = vec3(1.0, 0.32, 0.04) * (seam * hot * 0.8 + crack * 0.5) * pulse;
+    sStyleH = -0.014 * seam - 0.006 * crack;
+    return c;
+  }
+  if (uStyle < 5.5) {
+    vec3 cc = sCellId(p * 2.2);
+    float edge = 1.0 - smoothstep(0.0, 0.06, cc.y - cc.x);
+    vec3 hue = cc.z < 0.25 ? vec3(0.78, 0.68, 1.0) : cc.z < 0.5 ? vec3(1.0, 0.72, 0.86) : cc.z < 0.75 ? vec3(0.66, 0.96, 0.86) : vec3(1.0, 0.86, 0.68);
+    float lat = normalize(vSPos).y;
+    float band = 0.5 + 0.5 * sin(lat * 16.0 + sNoise(p * 1.2) * 2.5);
+    vec3 c = mix(base, base * hue * 1.15, 0.65) * (0.9 + 0.12 * band) * (0.92 + 0.12 * fine);
+    c *= 1.0 - 0.3 * edge;
+    c += edge * vec3(0.25, 0.2, 0.32);
+    float glit = smoothstep(0.9, 0.97, aaS(p * 70.0));
+    c += glit * vec3(0.45, 0.4, 0.55);
+    sStyleH = 0.012 * (1.0 - edge) * cc.x - 0.006 * edge;
+    return c;
+  }
+  float lines = 0.0, core = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec3 dir = normalize(vec3(sin(float(i) * 2.1 + 0.4), cos(float(i) * 1.3 + 1.1), sin(float(i) * 3.7 + 2.0)));
+    float d = abs(sin(dot(p, dir) * (2.2 + float(i) * 0.9) + sNoise(p * 0.9 + float(i) * 5.0) * 3.0));
+    float on = smoothstep(0.3, 0.55, sNoise(p * 0.6 + float(i) * 9.0));
+    lines = max(lines, (1.0 - smoothstep(0.05, 0.16, d)) * on);
+    core = max(core, (1.0 - smoothstep(0.0, 0.035, d)) * on);
+  }
+  float chaos = smoothstep(0.62, 0.78, sFbm(p * 1.1 + 21.0));
+  vec3 c = base * (0.95 + 0.08 * sFbm(p * 3.0)) * (0.95 + 0.07 * fine);
+  c = mix(c, vec3(0.78, 0.86, 0.95), smoothstep(0.4, 0.7, sFbm(p * 0.8 + 4.0)) * 0.35);
+  c = mix(c, vec3(0.66, 0.4, 0.26), lines * 0.75);
+  c = mix(c, vec3(0.92, 0.88, 0.84), core * 0.8);
+  c = mix(c, vec3(0.6, 0.42, 0.32) * (0.8 + 0.4 * fine), chaos * 0.6);
+  c += smoothstep(0.93, 0.98, aaS(p * 80.0)) * vec3(0.25, 0.32, 0.38) * (1.0 - lines);
+  sStyleH = 0.01 * core - 0.006 * lines + 0.004 * chaos * fine;
+  return c;
+}
 // The other worlds: dune ripples and basalt pebbles (Mars), drifting cloud swirls (Jupiter),
 // polygonal nitrogen-ice plates with dark troughs and frost glints (Pluto).
 vec3 alienGround(vec3 base, vec3 p, float fine) {
@@ -215,6 +279,7 @@ vec3 alienGround(vec3 base, vec3 p, float fine) {
     sStyleH = 0.02 * w;
     return c;
   }
+  if (uStyle > 3.5) return otherWorlds(base, p, fine);
   vec2 cl = sCell(p * 1.35);
   float trough = 1.0 - smoothstep(0.02, 0.12, cl.y - cl.x);
   vec2 cf = sCell(p * 5.0 + 11.0);
@@ -257,6 +322,21 @@ vec3 lotShade(vec3 base, vec3 col) {
     c += rivet * vec3(0.25);
     c = mix(c, base, 0.25);
     sStyleH = -0.004 * max(ring, rib) + 0.004 * rivet;
+  } else if (uStyle > 3.5 && uStyle < 4.5) { // Venus: basalt flags with hot seams
+    vec2 cl = sCell(vec3(xz * 3.0, 0.5));
+    float seam = 1.0 - smoothstep(0.02, 0.07, cl.y - cl.x);
+    c = vec3(0.2, 0.16, 0.15) * (0.85 + 0.25 * sNoise(vec3(xz * 10.0, 1.0)));
+    c *= 1.0 - 0.5 * seam;
+    sGlow = vec3(1.0, 0.35, 0.05) * seam * 0.55 * top;
+    sStyleH = -0.005 * seam;
+  } else if (uStyle > 4.5 && uStyle < 5.5) { // Saturn: pastel crystal tiles
+    vec3 cc = sCellId(vec3(xz * 3.4, 0.5));
+    float seam = 1.0 - smoothstep(0.02, 0.07, cc.y - cc.x);
+    vec3 hue = cc.z < 0.33 ? vec3(0.86, 0.8, 1.0) : cc.z < 0.66 ? vec3(1.0, 0.86, 0.94) : vec3(0.84, 1.0, 0.94);
+    c = hue * (0.9 + 0.12 * sNoise(vec3(xz * 8.0, 2.0)));
+    c = mix(c, vec3(0.6, 0.5, 0.8), seam * 0.6);
+    c += smoothstep(0.9, 0.97, aaS(vec3(xz * 60.0, 3.0))) * vec3(0.35);
+    sStyleH = -0.005 * seam;
   } else {
     vec2 cl = sCell(vec3(xz * 3.2, 0.5));
     float seam = 1.0 - smoothstep(0.02, 0.08, cl.y - cl.x);
@@ -306,6 +386,7 @@ vec3 groundShade(vec3 base, out float em) {
   col = mix(col, rock, sRock * uGrain);
   float cap = smoothstep(0.7, 0.86, h + 0.12 * jag) * (1.0 - 0.6 * smoothstep(0.12, 0.3, slope));
   col = mix(col, uCap * (0.94 + 0.08 * fine), cap);
+  if (uStyle > 3.5 && uStyle < 4.5) sGlow += uCap * cap * 0.8; // Venus: molten volcano tops
   col *= 0.86 + 0.14 * smoothstep(-0.08, 0.2, h);
 #endif
   return col;
@@ -357,7 +438,7 @@ const SHINE = (building) => /* glsl */ `
   outgoingLight += hemisphereLights[0].skyColor * diffuseColor.rgb * sRim * 0.18;
 #endif
 }
-#endif`;
+#endif${building ? "" : "\noutgoingLight += sGlow;"}`;
 
 // mode: 'building' (uses the `surf`/`loc` attributes) or 'ground'.
 // opts.snow: the material's emissive is a snow layer, kept to upward-facing surfaces.

@@ -126,7 +126,8 @@ export const WORLD = Object.freeze({
 // Played in order. A completed planet (every slot at max level) opens the flight to the next one: the town
 // starts over there, and every completed planet adds PLANET.incomeBonus to all income for good.
 // relief: seed (noise offset), roll / peaks (hill heights ×), craters (count); river: width ×, water:
-// 'river' (flowing water), 'ice' (frozen), 'dry' (an empty canyon), 'none' (no bed at all).
+// 'river' (flowing water), 'ice' (frozen), 'dry' (an empty canyon), 'none' (no bed at all), 'lava' (molten
+// glowing rock), 'ocean' (open turquoise water that never freezes).
 // res: the planet's resource (the money of its civilisation, shown instead of 🪙). Colours, flora, sky,
 // vehicles and music live in render/*.js and audio/music.js, keyed by id.
 const planet = (id, icon, res, relief, river) => text({ id, icon, res, relief, river }, {
@@ -137,9 +138,9 @@ export const PLANETS = Object.freeze([
   planet('mars',    '🔴', '🪨', { seed: 71,  roll: 1.1,  peaks: 0.8, craters: 10 },  { width: 1.4, water: 'dry' }),
   planet('jupiter', '🪐', '🔋', { seed: 113, roll: 0.45, peaks: 0 },                 { width: 1,   water: 'none' }),
   planet('pluto',   '🧊', '💎', { seed: 37,  roll: 1.2,  peaks: 1.6, craters: 4 },   { width: 0.9, water: 'ice' }),
-  planet('venus',   '🟡', '🟨', { seed: 151, roll: 1.3,  peaks: 1.1, craters: 6 },   { width: 1.2, water: 'dry' }),
-  planet('saturn',  '💫', '⚗️', { seed: 199, roll: 0.35, peaks: 0 },                 { width: 1,   water: 'none' }),
-  planet('europa',  '🌐', '💧', { seed: 233, roll: 0.7,  peaks: 0.5, craters: 3 },   { width: 1.3, water: 'ice' }),
+  planet('venus',   '🟡', '🟨', { seed: 151, roll: 1.3,  peaks: 1.1, craters: 6 },   { width: 1.2, water: 'lava' }),
+  planet('saturn',  '💫', '⚗️', { seed: 199, roll: 0.8,  peaks: 0.3 },                { width: 1,   water: 'none' }),
+  planet('europa',  '🌐', '💧', { seed: 233, roll: 0.7,  peaks: 0.5, craters: 3 },   { width: 1.5, water: 'ocean' }),
 ]);
 export const PLANET = Object.freeze({
   incomeBonus: 0.5,       // + to every income per completed planet (×1.5, ×2, ×2.5)

@@ -26,6 +26,9 @@ export function createBloom(renderer, { threshold = 1.05, knee = 0.45, strength 
       void main() {
         vec3 c = 0.25 * (texture2D(tex, vUv + texel * vec2(-0.5, -0.5)).rgb + texture2D(tex, vUv + texel * vec2(0.5, -0.5)).rgb
                        + texture2D(tex, vUv + texel * vec2(-0.5, 0.5)).rgb + texture2D(tex, vUv + texel * vec2(0.5, 0.5)).rgb);
+        // A single NaN / overflowed pixel would smear into black blocks through the blur: clamp it away.
+        c = max(min(c, vec3(48.0)), vec3(0.0));
+        if (!(dot(c, vec3(1.0)) < 1e4)) c = vec3(0.0);
         float br = max(c.r, max(c.g, c.b));
         float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
         soft = soft * soft / (4.0 * knee + 1e-4);
@@ -70,7 +73,7 @@ export function createBloom(renderer, { threshold = 1.05, knee = 0.45, strength 
     fragmentShader: `uniform sampler2D base, m0, m1, m2, m3; uniform float strength; varying vec2 vUv;
       void main() {
         vec3 b = texture2D(m0, vUv).rgb * 0.9 + texture2D(m1, vUv).rgb * 1.0 + texture2D(m2, vUv).rgb * 1.1 + texture2D(m3, vUv).rgb * 1.2;
-        vec3 c = texture2D(base, vUv).rgb + b * strength;
+        vec3 c = max(min(texture2D(base, vUv).rgb, vec3(48.0)), vec3(0.0)) + max(min(b, vec3(48.0)), vec3(0.0)) * strength;
         // Soft shoulder instead of a hard clip, so glow cores stay smooth.
         c = mix(c, 1.0 - exp(-c), smoothstep(0.75, 1.6, max(c.r, max(c.g, c.b))));
         // Light grade: a touch more colour and a soft vignette.

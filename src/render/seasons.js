@@ -58,38 +58,38 @@ export const PLANET_LOOK = {
     winter: look({ groundA: '#e4e8ef', groundB: '#ffffff', bank: '#c8ced8', accent: '#a58a7c', accentShare: 0.2,
       pine: '#c5f6fa', round: '#c5f6fa', poplar: '#c5f6fa', snow: 0.85, particle: 'snow', comet: '#99e9f2' }),
   },
-  // Venus: yellow-orange volcanic plains, dark lava fields, sulphur dust.
+  // Venus: black volcanic basalt, glowing lava seams and river, sulphur-yellow vents, smoky ash.
   venus: {
-    spring: look({ groundA: '#c98f3a', groundB: '#e8c46a', bank: '#7a3a1a', accent: '#4a2a1a', accentShare: 0.22,
-      pine: '#d9822b', round: '#e8a040', poplar: '#f0b84a', snow: 0, particle: 'dust', comet: '#ffd43b' }),
-    summer: look({ groundA: '#d29a3e', groundB: '#f0d27a', bank: '#86401c', accent: '#552e1a', accentShare: 0.24,
-      pine: '#e08a2e', round: '#e8a040', poplar: '#f0b84a', snow: 0, particle: 'ember', comet: '#ffc078' }),
-    autumn: look({ groundA: '#b97a30', groundB: '#dcae5a', bank: '#703416', accent: '#4a2618', accentShare: 0.24,
-      pine: '#c8702a', round: '#e8a040', poplar: '#f0b84a', snow: 0, particle: 'dust', comet: '#ff922b' }),
-    winter: look({ groundA: '#b88a50', groundB: '#e4cc96', bank: '#7a4a2a', accent: '#55331f', accentShare: 0.2,
-      pine: '#c8803a', round: '#e8a040', poplar: '#f0b84a', snow: 0.1, particle: 'dust', comet: '#ffe066' }),
+    spring: look({ groundA: '#2a1d19', groundB: '#4a3226', bank: '#1a1210', accent: '#c8a83a', accentShare: 0.12,
+      pine: '#3a2a22', round: '#3a2a22', poplar: '#3a2a22', snow: 0, particle: 'spark', comet: '#ff6b2b' }),
+    summer: look({ groundA: '#2e1f1a', groundB: '#553828', bank: '#1c1311', accent: '#d4b03a', accentShare: 0.14,
+      pine: '#3a2a22', round: '#3a2a22', poplar: '#3a2a22', snow: 0, particle: 'spark', comet: '#ff922b' }),
+    autumn: look({ groundA: '#271b17', groundB: '#463024', bank: '#181010', accent: '#bf9a34', accentShare: 0.12,
+      pine: '#3a2a22', round: '#3a2a22', poplar: '#3a2a22', snow: 0, particle: 'spark', comet: '#ff6b2b' }),
+    winter: look({ groundA: '#3a302c', groundB: '#5e5048', bank: '#221a18', accent: '#a89a80', accentShare: 0.14,
+      pine: '#3a2a22', round: '#3a2a22', poplar: '#3a2a22', snow: 0, particle: 'ash', comet: '#ffa94d' }),
   },
-  // Saturn: pale cream and gold cloud belts.
+  // Saturn: a candy-pastel crystal world, lavender and pink facets, mint patches, amethyst crystals.
   saturn: {
-    spring: look({ groundA: '#cdb88c', groundB: '#f4ead4', bank: '#ddc8a0', accent: '#fffaf0', accentShare: 0.12, bands: true, spot: '#b8a070',
-      pine: '#e8d4a8', round: '#e8d4a8', poplar: '#e8d4a8', snow: 0, particle: 'ember', comet: '#e9d8ff' }),
-    summer: look({ groundA: '#d4b886', groundB: '#f8eed6', bank: '#e0c89a', accent: '#ffffff', accentShare: 0.14, bands: true, spot: '#c0a070',
-      pine: '#e8d4a8', round: '#e8d4a8', poplar: '#e8d4a8', snow: 0, particle: 'ember', comet: '#ffd8a8' }),
-    autumn: look({ groundA: '#c4a87e', groundB: '#efe0c4', bank: '#d4b88e', accent: '#fff4e6', accentShare: 0.12, bands: true, spot: '#a89068',
-      pine: '#e8d4a8', round: '#e8d4a8', poplar: '#e8d4a8', snow: 0, particle: 'ember', comet: '#d0bfff' }),
-    winter: look({ groundA: '#bcae96', groundB: '#ece6da', bank: '#ccbca2', accent: '#ffffff', accentShare: 0.16, bands: true, spot: '#a09078',
-      pine: '#e8d4a8', round: '#e8d4a8', poplar: '#e8d4a8', snow: 0, particle: 'ember', comet: '#a5d8ff' }),
+    spring: look({ groundA: '#c9b6ec', groundB: '#f6dcef', bank: '#b7a2e0', accent: '#a8ead2', accentShare: 0.2,
+      pine: '#b38cff', round: '#b38cff', poplar: '#b38cff', snow: 0, particle: 'glitter', comet: '#ffd6f0' }),
+    summer: look({ groundA: '#d2b6ea', groundB: '#ffe0ee', bank: '#bba0e0', accent: '#9ee8d6', accentShare: 0.22,
+      pine: '#c08cff', round: '#c08cff', poplar: '#c08cff', snow: 0, particle: 'glitter', comet: '#e9d8ff' }),
+    autumn: look({ groundA: '#c4aee0', groundB: '#f4d8e4', bank: '#ac98d4', accent: '#ffd8a8', accentShare: 0.2,
+      pine: '#a07cf0', round: '#a07cf0', poplar: '#a07cf0', snow: 0, particle: 'glitter', comet: '#ffc9c9' }),
+    winter: look({ groundA: '#d8d2f4', groundB: '#fbf4ff', bank: '#c2b8ea', accent: '#c5f6fa', accentShare: 0.2,
+      pine: '#d0bfff', round: '#d0bfff', poplar: '#d0bfff', snow: 0.3, particle: 'snow', comet: '#a5d8ff' }),
   },
-  // Europa: white-blue ice crust with brown cracks, a frozen ocean under it.
+  // Europa: cream-white ice cracked by rust-brown lineae, an open turquoise ocean in the rift.
   europa: {
-    spring: look({ groundA: '#d4e2ec', groundB: '#f4f9fc', bank: '#9ab4c8', accent: '#9a6a4a', accentShare: 0.18,
-      pine: '#7fd6ff', round: '#7fd6ff', poplar: '#7fd6ff', snow: 0.6, particle: 'snow', comet: '#66d9e8' }),
-    summer: look({ groundA: '#cfe0ea', groundB: '#f0f7fb', bank: '#94b0c4', accent: '#8e6244', accentShare: 0.22,
-      pine: '#8ce0ff', round: '#8ce0ff', poplar: '#8ce0ff', snow: 0.5, particle: 'snow', comet: '#99e9f2' }),
-    autumn: look({ groundA: '#cad8e2', groundB: '#eef4f8', bank: '#90a8ba', accent: '#86583c', accentShare: 0.2,
-      pine: '#a5d8ff', round: '#a5d8ff', poplar: '#a5d8ff', snow: 0.6, particle: 'snow', comet: '#74c0fc' }),
-    winter: look({ groundA: '#e0eaf2', groundB: '#ffffff', bank: '#a8bed0', accent: '#9a7058', accentShare: 0.16,
-      pine: '#c5f6fa', round: '#c5f6fa', poplar: '#c5f6fa', snow: 0.85, particle: 'snow', comet: '#99e9f2' }),
+    spring: look({ groundA: '#eae2d4', groundB: '#fbf8f2', bank: '#7fb8c8', accent: '#9a5a3a', accentShare: 0.2,
+      pine: '#4fd8e8', round: '#4fd8e8', poplar: '#4fd8e8', snow: 0.15, particle: 'snow', comet: '#66d9e8' }),
+    summer: look({ groundA: '#e6dccc', groundB: '#f8f4ec', bank: '#78b4c6', accent: '#94543a', accentShare: 0.22,
+      pine: '#3bc9db', round: '#3bc9db', poplar: '#3bc9db', snow: 0.1, particle: 'snow', comet: '#99e9f2' }),
+    autumn: look({ groundA: '#e2d6c4', groundB: '#f6f0e4', bank: '#70acc0', accent: '#8a4e34', accentShare: 0.22,
+      pine: '#22b8cf', round: '#22b8cf', poplar: '#22b8cf', snow: 0.15, particle: 'snow', comet: '#74c0fc' }),
+    winter: look({ groundA: '#f0ece6', groundB: '#ffffff', bank: '#88c0d0', accent: '#9a6048', accentShare: 0.18,
+      pine: '#66d9e8', round: '#66d9e8', poplar: '#66d9e8', snow: 0.3, particle: 'snow', comet: '#99e9f2' }),
   },
 };
 
@@ -100,9 +100,9 @@ const FLORA = {
   mars:    { stones: 170, stone: '#b0603e', spires: 0.22, low: true, bare: true },
   jupiter: { orbs: 60 },
   pluto:   { crystals: 46, stones: 60, stone: '#9aa3b6', bare: true },
-  venus:   { stones: 150, stone: '#6a4a32', spires: 0.3, low: true, bare: true },
-  saturn:  { orbs: 45 },
-  europa:  { crystals: 30, stones: 40, stone: '#8a7a70', bare: true },
+  venus:   { stones: 190, stone: '#2a1f1c', spires: 0.45, low: true, bare: true },
+  saturn:  { crystals: 52, orbs: 40, orbHue: 0.72 },
+  europa:  { crystals: 22, stones: 26, stone: '#b08a72', bare: true },
 };
 const JUP_SPOT = new THREE.Vector3(0.72, -0.32, 0.61).normalize();
 
@@ -114,6 +114,9 @@ const PARTICLE = {
   rain:    { color: '#a5d8ff', size: 0.16, fall: 3.2,  sway: 0.1, additive: false },
   dust:    { color: '#f3d9a4', size: 0.22, fall: 0.25, sway: 1.6, additive: false },
   ember:   { color: '#ffd29a', size: 0.26, fall: 0,    sway: 0,   additive: true },
+  spark:   { color: '#ff7a2a', size: 0.24, fall: 0,    sway: 0,   additive: true },  // Venus: embers over the lava
+  ash:     { color: '#6e625e', size: 0.24, fall: 0.35, sway: 1.2, additive: false },
+  glitter: { color: '#e4ccff', size: 0.24, fall: 0.2,  sway: 0.6, additive: true },  // Saturn: crystal dust
 };
 
 // Deterministic RNG so tree placement is stable between sessions.
@@ -286,7 +289,7 @@ export function createSeasons(world, slots, planetDef) {
       const orbMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.16, 3), orbMat, orbs.length);
       place(orbMesh, orbs);
       const oc = new THREE.Color();
-      orbs.forEach((o, i) => orbMesh.setColorAt(i, oc.setHSL(0.02 + o.hue * 0.12, 0.9, 0.62 + o.hue * 0.2)));
+      orbs.forEach((o, i) => orbMesh.setColorAt(i, oc.setHSL((F.orbHue ?? 0.02) + o.hue * 0.12, 0.9, 0.62 + o.hue * 0.2)));
       pivot.add(orbMesh);
       lists.push([orbMesh, orbs, 0]);
     }

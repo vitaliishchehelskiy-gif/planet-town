@@ -31,14 +31,14 @@ const SKIES = {
   pluto: { ...EARTH_SKY, dayTop: '#05071a', dayBottom: '#26305c', duskTop: '#0a0a24', duskBottom: '#3a3a7a',
     nightTop: '#020310', nightBottom: '#0e1236', atmoDay: '#8fa6ff', atmoDusk: '#9a8aff', atmoNight: '#4a4aa0',
     hemiDay: '#dfe6ff', hemiNight: '#5a6ab0', groundDay: '#7a86b0', cloudDay: '#cfd8ff', clouds: 0, birds: false, sun: 0.3, light: 0.75, moon: 2.4, stars: 0.85 },
-  // Venus: thick sulphur-yellow clouds, a hot orange glow, a huge hazy sun, no moon.
-  venus: { ...EARTH_SKY, dayTop: '#d9a441', dayBottom: '#fbe3a1', duskTop: '#a8552c', duskBottom: '#ffb36b',
-    nightTop: '#1a0c06', nightBottom: '#4a2410', atmoDay: '#ffd27a', atmoDusk: '#ff8a4a', atmoNight: '#a8552c',
-    hemiDay: '#fff0c8', groundDay: '#c99a4a', cloudDay: '#fff2c4', cloudNight: '#8a6a40', clouds: 10, birds: false, sun: 1.4, light: 0.95, moon: 0 },
-  // Saturn: pale gold haze; the rings arc across the sky as a big pale "moon".
-  saturn: { ...EARTH_SKY, dayTop: '#a8946a', dayBottom: '#efe2c2', duskTop: '#5a4a7a', duskBottom: '#e8b48a',
-    nightTop: '#08060e', nightBottom: '#2a2238', atmoDay: '#f4e0b0', atmoDusk: '#e8a07a', atmoNight: '#7a6aa8',
-    hemiDay: '#fff6e0', groundDay: '#c8b48a', cloudDay: '#fff8e8', cloudNight: '#7a7290', clouds: 7, birds: false, sun: 0.45, light: 0.9, moon: 2 },
+  // Venus: a smoky blood-orange sky over the lava fields, dark ash clouds, a huge hazy sun, no moon.
+  venus: { ...EARTH_SKY, dayTop: '#6a2412', dayBottom: '#e8743a', duskTop: '#3a0e08', duskBottom: '#c8401a',
+    nightTop: '#140404', nightBottom: '#4a1206', atmoDay: '#ff7a3a', atmoDusk: '#ff4a1a', atmoNight: '#c8301a',
+    hemiDay: '#ffc8a0', hemiNight: '#a8402a', groundDay: '#7a3a22', cloudDay: '#6a4a40', cloudNight: '#3a1a14', clouds: 10, birds: false, sun: 1.6, light: 0.85, moon: 0 },
+  // Saturn: a candy violet-pink sky, pink clouds, the rings around the planet itself (world.js).
+  saturn: { ...EARTH_SKY, dayTop: '#6f5fd0', dayBottom: '#ffd0ea', duskTop: '#3a2a7a', duskBottom: '#ff9ac8',
+    nightTop: '#0c0820', nightBottom: '#3a2060', atmoDay: '#e8c8ff', atmoDusk: '#ff9ad0', atmoNight: '#8a6aff',
+    hemiDay: '#fff0ff', hemiNight: '#7a6ad0', groundDay: '#c8b0e8', cloudDay: '#ffe0f4', cloudNight: '#7a6aa8', clouds: 8, birds: false, sun: 0.6, light: 0.95, moon: 1.4, stars: 0.2 },
   // Europa: black sky with a giant striped Jupiter rising, blue ice glow.
   europa: { ...EARTH_SKY, dayTop: '#040814', dayBottom: '#1c3550', duskTop: '#0a1424', duskBottom: '#3a5a7a',
     nightTop: '#01030a', nightBottom: '#0a1a2e', atmoDay: '#8fd8ff', atmoDusk: '#7ab4ff', atmoNight: '#3a6aa0',

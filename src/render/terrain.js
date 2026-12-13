@@ -93,7 +93,7 @@ export function createTerrain(slots, R, def = {}) {
   const riverW = def.river?.width ?? 1;
   // Bed depth × and shore weight × by water kind: a dry canyon is cut deeper, 'none' leaves no bed at all.
   const waterKind = def.river?.water ?? 'river';
-  const carveMul = waterKind === 'dry' ? 2.4 : waterKind === 'none' ? 0 : 1;
+  const carveMul = waterKind === 'dry' ? 2.4 : waterKind === 'lava' ? 1.6 : waterKind === 'none' ? 0 : 1;
   const bankMul = waterKind === 'none' ? 0 : 1;
   const slotN = slots.map((s) => new THREE.Vector3(...s.normal));
   const slotDist = (n) => { let m = Infinity; for (const s of slotN) m = Math.min(m, s.distanceTo(n) * R); return m; };
