@@ -67,6 +67,20 @@ export function createWorld(canvas, slots, planetDef) {
   const glowMat = patchSurface(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffc06a', emissiveIntensity: 0 }));
   // Gold level pips / star: slightly emissive so they sparkle under bloom.
   const badgeMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffb020', emissiveIntensity: 0.55 });
+  // Soft contact shadow under every building (also on low quality, where shadow maps are off).
+  const aoGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const aoMat = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(0,0,0,0.5)');
+    grd.addColorStop(0.55, 'rgba(0,0,0,0.28)');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#1a1830', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  })();
   // Roofs (and park foliage) whiten with snow/frost via emissive; set by the seasons module.
   const roofMat = patchSurface(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0 }), 'building', 1, { snow: true });
 
@@ -246,10 +260,13 @@ export function createWorld(canvas, slots, planetDef) {
       const glow = patchSurface(glowMat.clone());
       glow.emissive.set(skinGlow);
       const badge = new THREE.Mesh(levelGeometry(1), badgeMat);
-      group.add(inner, badge);
+      const ao = new THREE.Mesh(aoGeo, aoMat);
+      ao.position.y = -0.025;
+      ao.renderOrder = 1;
+      group.add(ao, inner, badge);
       placeOnSlot(group, i, 0.06);
       pivot.add(group);
-      view = views[i] = { key, type: b.t, group, inner, badge, glow, parts: [], level: 0, spec: 0, flag: null, pop: animate ? 0 : 1, smoke: Math.random() };
+      view = views[i] = { key, type: b.t, group, inner, badge, glow, ao, parts: [], level: 0, spec: 0, flag: null, pop: animate ? 0 : 1, smoke: Math.random() };
     }
     if (view.level !== b.l || view.land !== landId) {
       view.land = landId;
@@ -266,6 +283,7 @@ export function createWorld(canvas, slots, planetDef) {
       view.level = b.l;
       view.badge.geometry = levelGeometry(b.l);
       view.baseScale = 1.3 * (1 + 0.07 * (b.l - 1));
+      view.ao.scale.setScalar(b.t === 'wonder' || b.t === 'port' ? 2.7 : 2.2 + 0.08 * b.l);
       view.badge.position.set(0, b.l >= 5 ? Math.max(2.3, g.top * view.baseScale + 0.45) : 0, 0);
       view.top = g.top * view.baseScale;
       view.glow.emissive.set(skinGlow);

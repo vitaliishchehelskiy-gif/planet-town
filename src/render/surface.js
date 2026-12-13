@@ -24,6 +24,7 @@ ${NOISE}
 float aaNoise(vec3 q) { return mix(sNoise(q), 0.5, smoothstep(0.35, 0.9, length(fwidth(q)))); }
 float aaFade(vec3 q) { return 1.0 - smoothstep(0.3, 0.8, length(fwidth(q))); }
 float sBH = 0.0; // relief height of the surface pattern (mortar, seams, tiles), used by the bump below
+float sSpec = 0.03; float sShine = 10.0; // specular strength and tightness of the surface (lighting pass below)
 // Returns a colour multiplier; em = multiplier for emissive (window bars stay dark).
 vec3 surfShade(out float em) {
   vec3 p = vSPos; vec3 n = normalize(vSNor); vec3 a = abs(n);
@@ -78,12 +79,14 @@ vec3 surfShade(out float em) {
     float moss = smoothstep(0.6, 0.78, sFbm(p * 5.0)) * (0.6 + 0.4 * aaNoise(p * 40.0));
     tint = mix(vec3(1.0), vec3(0.72, 0.9, 0.52), moss * 0.55);
     sBH = (lap * 0.7 + barrel * 0.5) * fade;
+    sSpec = 0.12 * (1.0 - moss); sShine = 18.0;
   } else if (s == 5) { // corrugated metal: ribs, rust runs down from the top, scratches
     float c = (top ? p.x + p.z : uv.x) * 70.0;
     float rib = 0.5 + 0.5 * sin(c);
     rib = mix(0.5, rib, aaFade(vec3(c / 6.28, 0.0, 0.0)));
     k *= 0.84 + 0.18 * rib;
     float rust = smoothstep(0.58, 0.82, sNoise(vec3(uv.x * 16.0, uv.y * 1.4, 2.0))) * (0.5 + 0.5 * aaNoise(p * 45.0));
+    sSpec = 0.45 * (1.0 - 0.8 * rust); sShine = 38.0;
     tint = mix(vec3(1.0), vec3(1.05, 0.72, 0.5), rust * 0.6);
     k *= 0.94 + 0.08 * aaNoise(vec3(uv.x * 30.0, uv.y * 3.0, 1.0));
     sBH = rib * 0.8 + 0.2 * rust;
@@ -97,6 +100,11 @@ vec3 surfShade(out float em) {
     k = mix(1.15, sheen, glass);
     em = mix(0.06, 1.0, glass) * (0.85 + 0.15 * smoothstep(-0.5, 0.3, -w.y));
     sBH = (1.0 - glass) * 0.6;
+    sSpec = mix(0.2, 0.9, glass); sShine = 90.0;
+    // Rooms behind the windows: some dark, some with warm or cool curtains (per window cell).
+    float room = sHash(floor(vSPos * 3.3 + 0.5) + 17.0);
+    em *= mix(1.0, mix(0.25, 1.0, step(0.28, room)), glass);
+    tint = mix(vec3(1.0), room > 0.8 ? vec3(1.1, 0.86, 0.95) : room > 0.6 ? vec3(0.9, 1.0, 1.12) : vec3(1.0), glass * 0.6);
   } else if (s == 7) { // grass: blades and clumps
     float bl = aaNoise(p * 55.0);
     k *= (0.8 + 0.3 * bl) * (0.86 + 0.2 * sNoise(p * 7.0));
@@ -119,6 +127,7 @@ vec3 surfShade(out float em) {
     k *= 0.95 + 0.06 * wv * aaFade(vec3(uv * 41.0, 0.0));
     k *= 0.9 + 0.12 * sNoise(vec3(uv * 9.0, 4.0));
     sBH = 0.3 * sNoise(vec3(uv * 9.0, 4.0));
+    sSpec = 0.01;
   } else if (s == 10) { // soil / furrows: ridges, clods
     float fur = 0.5 + 0.5 * sin(p.x * 70.0);
     fur = mix(0.5, fur, aaFade(vec3(p.x * 11.0, 0.0, 0.0)));
@@ -133,6 +142,7 @@ vec3 surfShade(out float em) {
     k *= mix(0.66, 1.1, leaves) * (0.84 + 0.24 * clump) * (1.0 - 0.35 * gap);
     tint = mix(vec3(0.86, 0.94, 1.06), vec3(1.07, 1.05, 0.86), leaves);
     sBH = (leaves * 0.7 + clump * 0.5 - gap * 0.6) * 2.5;
+    sSpec = 0.06 * leaves; sShine = 14.0;
   }
   // Weathering: large grime patches, rain streaks running down, contact darkening near the ground.
   float grime = sFbm(p * 3.0 + 11.0);
@@ -163,6 +173,7 @@ ${NOISE}
 float sRock = 0.0;
 float sWet = 0.0;
 float sStyleH = 0.0; // extra bump height from the planet's own surface pattern
+float sSpec = 0.0; float sShine = 30.0; // shine of the ground: wet river beds, ice
 // Noise octave that fades to grey once it gets finer than a pixel: no shimmering grain in the distance.
 float aaS(vec3 q) { return mix(sNoise(q), 0.5, smoothstep(0.35, 0.9, length(fwidth(q)))); }
 // Cellular noise: x = distance to the nearest feature point, y = to the second nearest (cell borders: y - x → 0).
@@ -308,6 +319,11 @@ float groundBump() {
 #ifdef GROUND_TERRAIN
   k = uGrain;
 #endif
+  // Shine: wet silt in river beds, polished ice on the frozen worlds.
+  sSpec = 0.5 * sWet;
+#if defined(GROUND_TERRAIN) || defined(GROUND_LOT)
+  if (uStyle > 2.5) { sSpec = max(sSpec, 0.22); sShine = 40.0; }
+#endif
   return (0.012 * g + 0.05 * sRock * r) * (1.0 - sWet) * k + sStyleH;
 }
 `;
@@ -323,6 +339,25 @@ const bump = (height) => /* glsl */ `
   normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
 }
 `;
+
+// Lambert has no highlights: a Blinn-Phong sun glint (sSpec / sShine from the surface pattern), kept out of
+// shadows by comparing the lit diffuse with what full sun would give, plus a soft sky-coloured rim on buildings.
+const SHINE = (building) => /* glsl */ `
+#if NUM_DIR_LIGHTS > 0
+{
+  vec3 sV = normalize(vViewPosition);
+  vec3 sL = directionalLights[0].direction;
+  float sNL = max(dot(normal, sL), 0.0);
+  float sFull = dot(diffuseColor.rgb, vec3(0.333)) * dot(directionalLights[0].color, vec3(0.333)) * RECIPROCAL_PI * max(sNL, 0.05);
+  float sLit = clamp(dot(reflectedLight.directDiffuse, vec3(0.333)) / max(sFull, 1e-4), 0.0, 1.0);
+  float sH = max(dot(normal, normalize(sL + sV)), 0.0);
+  outgoingLight += directionalLights[0].color * (sSpec * pow(sH, sShine) * sNL * sLit);
+#if NUM_HEMI_LIGHTS > 0 && ${building ? 1 : 0}
+  float sRim = pow(1.0 - max(dot(normal, sV), 0.0), 3.0);
+  outgoingLight += hemisphereLights[0].skyColor * diffuseColor.rgb * sRim * 0.18;
+#endif
+}
+#endif`;
 
 // mode: 'building' (uses the `surf`/`loc` attributes) or 'ground'.
 // opts.snow: the material's emissive is a snow layer, kept to upward-facing surfaces.
@@ -346,6 +381,7 @@ export function patchSurface(material, mode = 'building', groundScale = 1, opts 
         : '#include <color_fragment>\nfloat sEm; diffuseColor.rgb = groundShade(diffuseColor.rgb, sEm);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= sEm;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bump(building ? 'sBH * 0.0055' : 'groundBump()')}`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `${SHINE(building)}\n#include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => 'surf-' + mode + (opts.snow ? '-snow' : '') + (opts.terrain ? '-terrain' : '') + (opts.lot ? '-lot' : '');
   return material;
