@@ -316,8 +316,22 @@
   <div id="hud"></div>
   <!-- YouTube Playables SDK must load before the game. Outside Playables the game falls back to the local mock. -->
   <script src="https://www.youtube.com/game_api/v1"></script>
-  <!-- Cache busting: bump v on every release so browsers fetch the new modules at once. -->
-  <script type="importmap">{ "imports": { "./src/audio/music.js": "./src/audio/music.js?v=8", "./src/audio/sfx.js": "./src/audio/sfx.js?v=8", "./src/balance/config.js": "./src/balance/config.js?v=8", "./src/i18n.js": "./src/i18n.js?v=8", "./src/input/controls.js": "./src/input/controls.js?v=8", "./src/main.js": "./src/main.js?v=8", "./src/platform/adapters/mock.js": "./src/platform/adapters/mock.js?v=8", "./src/platform/adapters/youtube.js": "./src/platform/adapters/youtube.js?v=8", "./src/platform/platform.js": "./src/platform/platform.js?v=8", "./src/render/bloom.js": "./src/render/bloom.js?v=8", "./src/render/comet.js": "./src/render/comet.js?v=8", "./src/render/galaxy.js": "./src/render/galaxy.js?v=8", "./src/render/kit.js": "./src/render/kit.js?v=8", "./src/render/life.js": "./src/render/life.js?v=8", "./src/render/models.js": "./src/render/models.js?v=8", "./src/render/seasons.js": "./src/render/seasons.js?v=8", "./src/render/sky.js": "./src/render/sky.js?v=8", "./src/render/surface.js": "./src/render/surface.js?v=8", "./src/render/terrain.js": "./src/render/terrain.js?v=8", "./src/render/water.js": "./src/render/water.js?v=8", "./src/render/world.js": "./src/render/world.js?v=8", "./src/sim/achievements.js": "./src/sim/achievements.js?v=8", "./src/sim/cycle.js": "./src/sim/cycle.js?v=8", "./src/sim/daily.js": "./src/sim/daily.js?v=8", "./src/sim/economy.js": "./src/sim/economy.js?v=8", "./src/sim/planets.js": "./src/sim/planets.js?v=8", "./src/sim/quests.js": "./src/sim/quests.js?v=8", "./src/sim/residents.js": "./src/sim/residents.js?v=8", "./src/sim/rewards.js": "./src/sim/rewards.js?v=8", "./src/sim/slots.js": "./src/sim/slots.js?v=8", "./src/sim/state.js": "./src/sim/state.js?v=8", "./src/ui/debug.js": "./src/ui/debug.js?v=8", "./src/ui/format.js": "./src/ui/format.js?v=8", "./src/ui/hud.js": "./src/ui/hud.js?v=8", "./src/vendor/three.module.min.js": "./src/vendor/three.module.min.js?v=8" } }</script>
-  <script type="module" src="src/main.js?v=8"></script>
+  <!-- Cache busting: the release number comes from version.txt (fetched past every cache) and is added to
+       every module URL through an import map, so a new release reaches players at once. -->
+  <script>
+    (async () => {
+      let v = 'dev';
+      try { v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim() || v; } catch {}
+      const files = ['src/audio/music.js', 'src/audio/sfx.js', 'src/balance/config.js', 'src/i18n.js', 'src/input/controls.js', 'src/main.js', 'src/platform/adapters/mock.js', 'src/platform/adapters/youtube.js', 'src/platform/platform.js', 'src/render/bloom.js', 'src/render/comet.js', 'src/render/galaxy.js', 'src/render/kit.js', 'src/render/life.js', 'src/render/models.js', 'src/render/seasons.js', 'src/render/sky.js', 'src/render/surface.js', 'src/render/terrain.js', 'src/render/water.js', 'src/render/world.js', 'src/sim/achievements.js', 'src/sim/cycle.js', 'src/sim/daily.js', 'src/sim/economy.js', 'src/sim/planets.js', 'src/sim/quests.js', 'src/sim/residents.js', 'src/sim/rewards.js', 'src/sim/slots.js', 'src/sim/state.js', 'src/ui/debug.js', 'src/ui/format.js', 'src/ui/hud.js', 'src/vendor/three.module.min.js'];
+      const map = document.createElement('script');
+      map.type = 'importmap';
+      map.textContent = JSON.stringify({ imports: Object.fromEntries(files.map((f) => ['./' + f, './' + f + '?v=' + v])) });
+      document.head.append(map);
+      const main = document.createElement('script');
+      main.type = 'module';
+      main.src = 'src/main.js?v=' + v;
+      document.body.append(main);
+    })();
+  </script>
 </body>
 </html>
