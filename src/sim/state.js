@@ -19,6 +19,7 @@ export function createState() {
     planet: 0,             // index in config PLANETS
     done: [],              // completed planets: { p: index, b: buildings as saved } (kept for the planet map)
     sound: true,
+    opt: { fx: 0.8, mus: 0.6, shadows: true, vibro: true, fps: false, autoQ: true }, // player settings (menu)
     quality: QUALITY.levels[0], // render quality level; lowered automatically when FPS drops
     lastSeen: 0,
     quests: [],            // active quests, see sim/quests.js
@@ -65,6 +66,7 @@ export function serialize(state, now) {
     boost: state.boostLeft,
     comet: state.cometTimer,
     sound: state.sound,
+    opt: state.opt,
     gfx: state.quality,
     tickets: state.tickets,
     play: state.playTime,
@@ -120,6 +122,12 @@ export function deserialize(data) {
   s.boostLeft = num(data.boost, 0, 0);
   s.cometTimer = num(data.comet, s.cometTimer, 0);
   s.sound = data.sound !== false;
+  if (data.opt && typeof data.opt === "object") {
+    const o = data.opt;
+    s.opt.fx = num(o.fx, s.opt.fx, 0, 1);
+    s.opt.mus = num(o.mus, s.opt.mus, 0, 1);
+    for (const k of ["shadows", "vibro", "fps", "autoQ"]) if (typeof o[k] === "boolean") s.opt[k] = o[k];
+  }
   if (QUALITY.levels.includes(data.gfx)) s.quality = data.gfx;
   s.tickets = Math.floor(num(data.tickets, 0, 0, 99));
   s.playTime = num(data.play, 0, 0);

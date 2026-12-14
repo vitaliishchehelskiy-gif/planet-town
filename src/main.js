@@ -30,7 +30,11 @@ const canvas = document.getElementById('world');
 const platform = createPlatform();
 platform.init();
 // UI language from the platform before any text is built (Playables: SDK getLanguage only).
-try { setLang(await platform.getLanguage()); } catch { setLang('en'); }
+// A language picked in the settings menu (kept apart from the save: it is needed before the save loads) wins.
+const LANG_KEY = 'planet-town-lang';
+let langPick = null;
+try { langPick = localStorage.getItem(LANG_KEY); } catch { /* storage blocked */ }
+try { setLang(langPick || await platform.getLanguage()); } catch { setLang('en'); }
 document.documentElement.lang = getLang();
 canvas.setAttribute('aria-label', t('hud.planet'));
 
@@ -61,6 +65,8 @@ const comet = createComet(world);
 const sfx = createSfx();
 sfx.setEnabled(state.sound);
 sfx.setAllowed(platform.isAudioEnabled());
+sfx.setVolumes(state.opt.fx, state.opt.mus);
+sfx.setVibrate(state.opt.vibro);
 const music = createMusic(sfx);
 
 // ---------- render quality (config QUALITY) ----------
@@ -70,7 +76,7 @@ const fps = { t: 0, n: 0, warm: QUALITY.warmupSec, value: 0, ema: 60 };
 function applyQuality(level) {
   const q = QUALITY[level];
   state.quality = level;
-  world.setQuality(q);
+  world.setQuality(state.opt.shadows ? q : { ...q, shadow: 0 }); // shadows can be turned off on their own
   sky.setQuality(q);
   seasons.setQuality(q);
   life.setQuality(q);
@@ -99,7 +105,7 @@ function trackFps(rawDt) {
   fps.value = fps.n / fps.t;
   fps.t = fps.n = 0;
   const i = QUALITY.levels.indexOf(state.quality);
-  if (!forcedQuality && !manualQuality && fps.value < QUALITY.minFps && i < QUALITY.levels.length - 1) {
+  if (!forcedQuality && !manualQuality && state.opt.autoQ && fps.value < QUALITY.minFps && i < QUALITY.levels.length - 1) {
     platform.logWarning(`fps ${fps.value.toFixed(1)}: quality ${state.quality} → ${QUALITY.levels[i + 1]}`);
     applyQuality(QUALITY.levels[i + 1]);
     save();
@@ -112,6 +118,7 @@ let adPlaying = false;
 let visiting = -1;     // planet map: index of a completed planet being looked at, -1 = at home
 let visitTown = null;  // its buildings
 
+let fxTapAt = 0;
 const hud = createHud(document.getElementById('hud'), {
   onBuild: (type) => doBuild(selected, type),
   onUpgrade: () => doUpgrade(selected),
@@ -148,6 +155,32 @@ const hud = createHud(document.getElementById('hud'), {
     save();
   },
   qualityName: () => t('quality.' + state.quality),
+  onOpenMenu: () => { sfx.unlock(); select(-1); },
+  getSettings: () => ({
+    ...state.opt, quality: state.quality, lang: getLang(),
+    canVibrate: typeof navigator.vibrate === 'function',
+  }),
+  onSetting: (key, v) => {
+    const o = state.opt;
+    if (key === 'sound') { state.sound = v; sfx.unlock(); sfx.setEnabled(v); hud.setSound(v); }
+    else if (key === 'fx' || key === 'mus') {
+      o[key] = v;
+      sfx.setVolumes(o.fx, o.mus);
+      if (key === 'fx' && performance.now() - fxTapAt > 160) { fxTapAt = performance.now(); sfx.tap(); } // a sample of the new level
+    }
+    else if (key === 'vibro') { o.vibro = v; sfx.setVibrate(v); if (v) sfx.buzz?.(30); }
+    else if (key === 'quality') { manualQuality = true; applyQuality(v); }
+    else if (key === 'autoQ') { o.autoQ = v; if (v) manualQuality = false; }
+    else if (key === 'shadows') { o.shadows = v; applyQuality(state.quality); }
+    else if (key === 'fps') { o.fps = v; if (!v) hud.setFps(null); }
+    else if (key === 'lang') {
+      try { localStorage.setItem(LANG_KEY, v); } catch { /* storage blocked */ }
+      save();
+      location.reload(); // every text is built once: a fresh start in the new language
+      return;
+    } else if (key === 'reset') { askReset(); return; }
+    save();
+  },
   onFullscreen: () => {
     const d = document;
     (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {});
@@ -1183,6 +1216,29 @@ function checkRetention() {
     save();
   }
 }
+
+// Settings → reset progress: asked once more, then a fresh game is saved (the player's settings kept) and the page reloads.
+function askReset() {
+  hud.modal({
+    icon: '⚠️', title: t('reset.title'), text: t('reset.text'),
+    buttons: [
+      { label: t('reset.yes'), kind: 'danger', onClick: () => doReset() },
+      { label: t('reset.no'), kind: 'plain', onClick: () => {} }, // last: Esc means "no"
+    ],
+  });
+}
+function doReset() {
+  resetting = true;
+  const fresh = createState();
+  fresh.sound = state.sound;
+  fresh.quality = state.quality;
+  fresh.opt = state.opt;
+  Promise.resolve(platform.saveData(serialize(fresh, platform.now())))
+    .catch((e) => platform.logWarning('reset save failed: ' + e.message))
+    .finally(() => location.reload());
+}
+// Settings → show FPS: a small readout, refreshed twice a second.
+setInterval(() => { if (state.opt.fps) hud.setFps(`${Math.round(fps.ema)} FPS`); }, 500);
 
 // ---------- persistence & lifecycle ----------
 let resetting = false;

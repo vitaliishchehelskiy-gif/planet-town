@@ -54,20 +54,21 @@ export function createHud(root, actions) {
   };
   btn('+', t('hud.zoomIn'), () => actions.onZoom(0.85)).classList.add('zoom-btn');
   btn('−', t('hud.zoomOut'), () => actions.onZoom(1 / 0.85)).classList.add('zoom-btn', 'gap-after');
-  const questBtn = btn('📜', t('hud.quests'), () => actions.onQuests());
+  // One menu for everything else: quests, achievements, empire, planets, settings, beta.
+  const menuBtn = btn('☰', t('menu.title'), () => openMenu());
+  menuBtn.classList.add('menu-btn');
   const questDot = h('span', 'dot');
   questDot.hidden = true;
-  questBtn.append(questDot);
-  btn('🏆', t('hud.achievements'), () => actions.onAchievements());
+  menuBtn.append(questDot);
+  let questCount = 0;
   // Flight to the next planet: shown once the current planet is complete.
   const flyBtn = btn('🚀', t('hud.fly'), () => actions.onFly());
   flyBtn.classList.add('fly');
   flyBtn.hidden = true;
   btn('🌌', t('hud.map'), () => actions.onPlanets()).classList.add('map');
-  btn('🏛️', t('hud.empire'), () => actions.onEmpire());
-  // Settings menu: sound, graphics, fullscreen and the beta test live here instead of on the side.
-  const setBtn = btn('⚙️', t('set.title'), () => openSettings());
-  setBtn.classList.add('beta-btn');
+  const setBtn = menuBtn; // glows while the beta test is on
+  const fpsEl = h('div', 'fps-badge');
+  fpsEl.hidden = true;
   let soundOn = true, hasSound = true, hasFull = true, betaOn = false;
 
   // Visiting a completed planet: its name and the way home, where the build panel usually is.
@@ -113,7 +114,7 @@ export function createHud(root, actions) {
   disStop.addEventListener('click', () => actions.onDisasterStop());
   disCard.append(disText, disStop);
 
-  root.append(money, flare, season, side, visit, disCard, hint, toasts, floats, flyers, resident, panel, gx, modalLayer, flightLayer);
+  root.append(money, flare, season, side, fpsEl, visit, disCard, hint, toasts, floats, flyers, resident, panel, gx, modalLayer, flightLayer);
 
   // Panel content is built once per open and updated in place, so taps never hit a replaced node.
   let panelKey = '';
@@ -183,21 +184,33 @@ export function createHud(root, actions) {
     sheet.rows = null;
     modalLayer.className = 'modal-layer hidden';
     modalLayer.innerHTML = '';
+    viaMenu = false;
   }
+  let viaMenu = false; // the open window was reached from the menu: it gets a back arrow
 
   // A scrollable list window (quests, achievements) with a close button; a tap on the backdrop closes it too.
   function openSheet(key, title, subtitle) {
+    const same = modalOpen && sheet.key === key; // redrawn in place (a setting changed): no pop-in again
     modalOpen = true;
     escAction = closeModal;
     sheet.key = key;
     modalLayer.innerHTML = '';
     modalLayer.className = 'modal-layer';
     const box = h('div', 'modal sheet');
+    if (same) box.style.animation = 'none';
     const head = h('div', 'sheet-head');
     const close = h('button', 'close', '✕');
     close.setAttribute('aria-label', t('hud.close'));
     close.addEventListener('click', closeModal);
-    head.append(h('div', 'modal-title', title), close);
+    const titleEl = h('div', 'modal-title', title);
+    if (viaMenu && key !== 'menu') {
+      const back = h('button', 'close back', '‹');
+      back.setAttribute('aria-label', t('menu.back'));
+      back.addEventListener('click', () => openMenu());
+      const left = h('div', 'sheet-left');
+      left.append(back, titleEl);
+      head.append(left, close);
+    } else head.append(titleEl, close);
     const list = h('div', 'sheet-list');
     box.append(head, h('div', 'modal-text', subtitle), list);
     modalLayer.append(box);
@@ -205,22 +218,104 @@ export function createHud(root, actions) {
     return { box, list };
   }
 
-  // Settings sheet: each row toggles or cycles a setting and the sheet redraws with the new value.
-  function openSettings() {
-    const { list } = openSheet('settings', t('set.title'), t('set.sub'));
-    const row = (icon, text, sub, onClick) => {
-      const r = h('button', 'qrow brow');
-      const body = h('div', 'qbody');
-      body.append(h('div', 'qtext', text), h('div', 'qcount', sub));
-      r.append(h('div', 'qico', icon), body);
-      r.addEventListener('click', onClick);
-      list.append(r);
+  // ---------- Main menu: one hub for quests, achievements, empire, planets, settings and the beta test ----------
+  function openMenu() {
+    closeModal();
+    actions.onOpenMenu?.();
+    const { box, list } = openSheet('menu', t('menu.title'), t('menu.sub'));
+    box.classList.add('menu-sheet');
+    list.classList.add('menu-grid');
+    const tile = (icon, name, sub, cls, onClick, badge = 0) => {
+      const b = h('button', 'mtile ' + cls);
+      b.append(h('div', 'mtile-ico', icon), h('div', 'mtile-name', name), h('div', 'mtile-sub', sub));
+      if (badge > 0) b.append(h('span', 'dot', String(badge)));
+      b.addEventListener('click', () => { viaMenu = true; onClick(); });
+      list.append(b);
     };
-    if (hasSound) row(soundOn ? '🔊' : '🔇', t('hud.sound'), soundOn ? t('set.on') : t('set.off'), () => actions.onSound());
-    row('🎨', t('hud.quality'), actions.qualityName(), () => { actions.onQuality(); openSettings(); });
-    if (hasFull) row('⛶', t('hud.fullscreen'), document.fullscreenElement ? t('set.on') : t('set.off'), () => { closeModal(); actions.onFullscreen(); });
-    row('🧪', t('hud.beta'), betaOn ? t('set.betaOn') : t('set.betaSub'), () => { closeModal(); actions.onBeta(); });
+    tile('📜', t('hud.quests'), t('menu.questsSub'), 'c-blue', () => actions.onQuests(), questCount);
+    tile('🏆', t('hud.achievements'), t('menu.achSub'), 'c-gold', () => actions.onAchievements());
+    tile('🏛️', t('menu.emp'), t('menu.empSub'), 'c-teal', () => actions.onEmpire());
+    tile('🌌', t('hud.map'), t('menu.mapSub'), 'c-purple', () => { closeModal(); actions.onPlanets(); });
+    tile('⚙️', t('set.title'), t('set.sub'), 'c-gray', () => openSettings());
+    tile('🧪', t('hud.beta'), betaOn ? t('set.betaOn') : t('set.betaSub'), 'c-pink', () => { closeModal(); actions.onBeta(); });
   }
+
+  // ---------- Settings: sound, graphics, language, progress ----------
+  // Values come from actions.getSettings(); every change goes to actions.onSetting(key, value) and the
+  // screen redraws in place (scroll kept). Sliders report live and do not redraw, so a drag is never cut.
+  function openSettings() {
+    viaMenu = true;
+    const keepScroll = sheet.key === 'settings' ? modalLayer.querySelector('.sheet-list')?.scrollTop || 0 : 0;
+    const s = actions.getSettings();
+    const { list } = openSheet('settings', t('set.title'), t('set.sub'));
+    const set = (k, v) => { actions.onSetting(k, v); openSettings(); };
+    const section = (icon, title) => { const sec = h('div', 'set-sec'); sec.append(h('div', 'set-sec-title', icon + ' ' + title)); list.append(sec); return sec; };
+    const line = (sec, label, control, sub) => {
+      const r = h('div', 'set-row');
+      const l = h('div', 'set-label', label);
+      if (sub) l.append(h('div', 'set-sub', sub));
+      r.append(l, control);
+      sec.append(r);
+    };
+    const toggle = (on, onChange) => {
+      const b = h('button', 'switch' + (on ? ' on' : ''));
+      b.setAttribute('role', 'switch');
+      b.setAttribute('aria-checked', String(on));
+      b.append(h('span', 'knob'));
+      b.addEventListener('click', () => onChange(!on));
+      return b;
+    };
+    const seg = (opts, cur, onPick) => {
+      const g = h('div', 'seg');
+      for (const [v, label] of opts) {
+        const b = h('button', v === cur ? 'on' : '', label);
+        b.addEventListener('click', () => { if (v !== cur) onPick(v); });
+        g.append(b);
+      }
+      return g;
+    };
+    const slider = (val, disabled, onInput) => {
+      const wrap = h('div', 'slider');
+      const r = document.createElement('input');
+      r.type = 'range'; r.min = '0'; r.max = '100'; r.step = '1';
+      r.value = String(Math.round(val * 100));
+      r.disabled = disabled;
+      const out = h('span', 'slider-val', r.value + '%');
+      const paint = () => r.style.setProperty('--p', r.value + '%');
+      paint();
+      r.addEventListener('input', () => { out.textContent = r.value + '%'; paint(); onInput(r.value / 100); });
+      wrap.append(r, out);
+      return wrap;
+    };
+
+    const snd = section('🔊', t('set.secSound'));
+    if (hasSound) line(snd, t('hud.sound'), toggle(soundOn, (v) => set('sound', v)));
+    line(snd, t('set.fx'), slider(s.fx, !soundOn, (v) => actions.onSetting('fx', v)));
+    line(snd, t('set.music'), slider(s.mus, !soundOn, (v) => actions.onSetting('mus', v)));
+    line(snd, t('set.vibro'), toggle(s.vibro, (v) => set('vibro', v)), s.canVibrate ? null : t('set.vibroNo'));
+
+    const gfx = section('🎨', t('set.secGfx'));
+    line(gfx, t('hud.quality'), seg([['low', t('quality.low')], ['medium', t('quality.medium')], ['high', t('quality.high')]], s.quality, (v) => set('quality', v)));
+    line(gfx, t('set.autoQ'), toggle(s.autoQ, (v) => set('autoQ', v)), t('set.autoQSub'));
+    line(gfx, t('set.shadows'), toggle(s.shadows, (v) => set('shadows', v)));
+    line(gfx, t('set.fps'), toggle(s.fps, (v) => set('fps', v)));
+    if (hasFull) {
+      const fb = h('button', 'set-btn', document.fullscreenElement ? t('set.fullOff') : t('set.fullOn'));
+      fb.addEventListener('click', () => { closeModal(); actions.onFullscreen(); });
+      line(gfx, t('hud.fullscreen'), fb);
+    }
+
+    const lng = section('🌐', t('set.secLang'));
+    line(lng, t('set.lang'), seg([['ru', 'Русский'], ['en', 'English']], s.lang, (v) => actions.onSetting('lang', v)));
+
+    const prog = section('💾', t('set.secProgress'));
+    const reset = h('button', 'set-btn danger', t('set.reset'));
+    reset.addEventListener('click', () => actions.onSetting('reset'));
+    line(prog, t('set.resetLabel'), reset, t('set.resetSub'));
+
+    if (keepScroll) list.scrollTop = keepScroll;
+  }
+
 
   return {
     setMoney(coins, rate, boosted) {
@@ -255,6 +350,9 @@ export function createHud(root, actions) {
       seasonClock.textContent = clock;
       seasonFill.style.width = (progress * 100).toFixed(1) + '%';
     },
+    // FPS readout (settings → show FPS); null hides it.
+    setFps(text) { fpsEl.hidden = text == null; if (text != null && fpsEl.textContent !== text) fpsEl.textContent = text; },
+    openMenu() { openMenu(); },
     hideSound() { hasSound = false; },
     hideFullscreen() { hasFull = false; },
     onFullscreenKey() { if (hasFull) actions.onFullscreen(); },
@@ -593,6 +691,7 @@ export function createHud(root, actions) {
     },
     get sheetKey() { return sheet.key; },
     setQuestBadge(n) {
+      questCount = n;
       questDot.textContent = n > 0 ? String(n) : '';
       questDot.hidden = !(n > 0);
     },
