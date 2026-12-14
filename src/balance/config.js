@@ -17,6 +17,8 @@ export const QUALITY = Object.freeze({
   medium: Object.freeze({ pixelRatio: 1.5, shadow: 1024, bloom: true,  grass: 0.5, particles: 0.6, cloudSort: 4, life: 0.6 }),
   low:    Object.freeze({ pixelRatio: 1,   shadow: 0,    bloom: false, grass: 0,   particles: 0.4, cloudSort: 8, life: 0 }),
   minFps: 45,             // average below this over one window → one level down
+  potatoFps: 30,          // still below this on 'low' → render at potatoPixelRatio (weak phones), until reload
+  potatoPixelRatio: 0.75,
   windowSec: 3,           // FPS averaging window
   warmupSec: 4,           // ignore the first seconds after start/resume (shader compiles, loading)
   stallSec: 0.25,         // a frame longer than this is a stall, not render load: the window restarts

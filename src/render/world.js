@@ -30,8 +30,8 @@ const LAND = {
 // planetDef: an entry of config PLANETS (relief and river of the land built first).
 const STYLE = ['earth', 'mars', 'jupiter', 'pluto', 'venus', 'saturn', 'europa']; // ground shader uStyle
 
-export function createWorld(canvas, slots, planetDef) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+export function createWorld(canvas, slots, planetDef, opts = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: opts.antialias !== false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = !/[?&]noshadow/.test(location.search);
@@ -477,7 +477,7 @@ export function createWorld(canvas, slots, planetDef) {
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const portrait = camera.aspect < 1;
-    const fitR = R + (portrait ? 1.8 : 2);
+    const fitR = R + (portrait ? 2.6 : 2); // tall level-5 buildings must stay inside a narrow phone screen
     const base = fitR / Math.sin(Math.min(vfov, hfov) / 2) * (portrait ? 1 : 1.08);
     const dist = base * zoom;
     const shift = dist * Math.tan(vfov / 2) * (portrait ? 0.2 : 0.08);

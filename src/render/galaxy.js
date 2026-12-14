@@ -247,7 +247,8 @@ export function createGalaxy(world) {
     out.t.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     let span = 0;
     pos.forEach((q, i) => { span = Math.max(span, Math.hypot(q.x - out.t.x, q.z - out.t.z) + ORBITS[i].size * 1.9 + 4); });
-    const dist = (span / Math.sin(Math.min(vfov, hfov) / 2)) * 0.95 * world.zoom; // room for the near planets when turned
+    // Room for the near planets when turned; portrait needs more: the tilted near orbits come out wider than the span.
+    const dist = (span / Math.sin(Math.min(vfov, hfov) / 2)) * (camera.aspect < 1 ? 1.06 : 0.95) * world.zoom;
     const away = tmp.set(0, 0, 0).sub(center).normalize();
     away.applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
     out.p.copy(away).multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch)).multiplyScalar(dist).add(out.t);

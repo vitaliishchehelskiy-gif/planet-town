@@ -135,6 +135,8 @@
 
     .toasts { position: absolute; left: 50%; top: calc(84px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
     .toast { background: rgba(59, 51, 85, 0.88); color: #fff; padding: 8px 16px; border-radius: 16px; font-size: 15px; font-weight: 600; animation: toast 2.4s forwards; white-space: nowrap; }
+    /* Phone: below the money card and the ×2 button, and long toasts wrap instead of running off screen. */
+    @media (max-width: 600px) { .toasts { top: calc(150px + env(safe-area-inset-top)); width: calc(100% - 24px); } .toast { white-space: normal; text-align: center; } }
     @keyframes toast { 0% { opacity: 0; transform: translateY(-8px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
     .banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); text-align: center; color: #fff; width: 92%;

@@ -302,7 +302,8 @@ export function createHud(root, actions) {
     if (hasFull) {
       const fb = h('button', 'set-btn', document.fullscreenElement ? t('set.fullOff') : t('set.fullOn'));
       fb.addEventListener('click', () => { closeModal(); actions.onFullscreen(); });
-      line(gfx, t('hud.fullscreen'), fb);
+      const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+      line(gfx, touch ? t('hud.fullscreen').replace(/\s*\(F\)$/, '') : t('hud.fullscreen'), fb); // no F key on a phone
     }
 
     const lng = section('🌐', t('set.secLang'));
@@ -571,12 +572,23 @@ export function createHud(root, actions) {
     // pos: [{ x, y, r, behind }] per planet; alpha: label opacity (fade in with the system).
     placeGalaxy(pos, alpha, selected) {
       gxLabels.style.opacity = alpha.toFixed(2);
-      gxRows.forEach((b, p) => {
+      const placed = []; // labels already put this frame: a later one moves below any it would cover
+      const order = gxRows.map((_, p) => p).sort((a, b) => pos[a].y - pos[b].y);
+      order.forEach((p) => {
+        const b = gxRows[p];
         const s = pos[p];
         b.hidden = s.behind;
-        const half = b.offsetWidth / 2 + 6; // keep the label on screen
+        const w = b.offsetWidth, ht = b.offsetHeight;
+        const half = w / 2 + 6; // keep the label on screen
         const x = Math.min(Math.max(s.x, half), window.innerWidth - half);
-        const y = Math.min(s.y + Math.max(12, s.r) + 8, window.innerHeight - b.offsetHeight - 8);
+        let y = s.y + Math.max(12, s.r) + 8;
+        for (let k = 0; k < 8 && !s.behind; k++) {
+          const hit = placed.find((r) => Math.abs(x - r.x) < (w + r.w) / 2 + 4 && y < r.y + r.h + 4 && y + ht > r.y - 4);
+          if (!hit) break;
+          y = hit.y + hit.h + 4;
+        }
+        y = Math.min(y, window.innerHeight - ht - 8);
+        if (!s.behind) placed.push({ x, y, w, h: ht });
         // left/top, not transform: a CSS pulse (scale) on the label must not wipe out its position.
         b.style.left = (x - b.offsetWidth / 2).toFixed(1) + "px";
         b.style.top = y.toFixed(1) + "px";

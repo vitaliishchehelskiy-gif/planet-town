@@ -53,7 +53,9 @@ const inPlayables = platform.name === 'youtube';
 const applyTheme = () => setTheme(currentPlanet(state).id, currentPlanet(state).res);
 applyTheme();
 
-const world = createWorld(canvas, slots, currentPlanet(state));
+// Starting quality is known before the renderer exists: weak devices get a context without MSAA (fixed at creation).
+const startQuality = location.search.match(/[?&]q=(high|medium|low)\b/)?.[1] || (state.lastSeen ? state.quality : deviceQuality());
+const world = createWorld(canvas, slots, currentPlanet(state), { antialias: startQuality !== 'low' });
 const skinOf = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 world.setSkin(skinOf(state.skin).mats);
 const sky = createSky(world);
@@ -91,7 +93,8 @@ function deviceQuality() {
   return cores <= 2 || mem <= 2 ? 'medium' : 'high';
 }
 let manualQuality = false;   // picked with the ⚙️ button: no more automatic lowering this session
-applyQuality(forcedQuality || (state.lastSeen ? state.quality : deviceQuality()));
+applyQuality(startQuality);
+let potato = false;          // already at the lowest level and still slow: render below native resolution
 
 // Average FPS over a window; one level down when it stays below QUALITY.minFps (never back up).
 function trackFps(rawDt) {
@@ -109,6 +112,10 @@ function trackFps(rawDt) {
     platform.logWarning(`fps ${fps.value.toFixed(1)}: quality ${state.quality} → ${QUALITY.levels[i + 1]}`);
     applyQuality(QUALITY.levels[i + 1]);
     save();
+  } else if (!forcedQuality && !manualQuality && state.opt.autoQ && !potato && state.quality === 'low' && fps.value < QUALITY.potatoFps) {
+    potato = true;
+    platform.logWarning(`fps ${fps.value.toFixed(1)}: pixel ratio → ${QUALITY.potatoPixelRatio}`);
+    world.setQuality({ ...QUALITY.low, shadow: 0, pixelRatio: QUALITY.potatoPixelRatio });
   }
 }
 
