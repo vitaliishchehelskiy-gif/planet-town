@@ -676,9 +676,10 @@ function galaxySelect(p) {
   else if (kind === 'home') action = { label: t('map.goHome') };
   else if (kind === 'done') action = { label: t('map.visit') };
   else if (kind === 'next' && canFly(state) && visiting < 0) action = { label: t('gx.fly') };
-  else action = { label: t('gx.locked', { name: PLANETS[Math.max(0, p - 1)].name }), disabled: true };
+  else action = { label: t('map.peek') }; // a locked planet: fly over to look at its land, nothing to build there
   hud.galaxyCard({
-    icon: def.icon, name: def.name, desc: def.desc, status: gxStatus(p), action,
+    icon: def.icon, name: def.name, desc: def.desc, action,
+    status: action.label === t('map.peek') ? t('gx.locked', { name: PLANETS[Math.max(0, p - 1)].name }) : gxStatus(p),
     res: t('gx.res', { icon: '%', name: def.resName }).replace('%', def.res), // the planet's own icon, not the theme's
   });
   sfx.tap();
@@ -694,6 +695,11 @@ function galaxyAction() {
     hud.galaxyCard(null);
     galaxy.dive(p, () => (beta.on ? betaGo(p) : travel(p)));
   } else if (kind === 'next' && canFly(state) && visiting < 0) doFly();
+  else {
+    gxBusy = true;
+    hud.galaxyCard(null);
+    galaxy.dive(p, () => travel(p));
+  }
 }
 
 function closeGalaxy() {
@@ -710,11 +716,12 @@ function leaveGalaxy() {
   gxSel = -1;
 }
 
-// Flight between the home planet and a completed one: the land and its town are rebuilt under the warp screen.
+// Flight between the home planet and another one: a completed planet shows its town, a locked one only its
+// empty land. The land and the town are rebuilt under the warp screen.
 function travel(p) {
   const home = p === state.planet;
   const done = state.done.find((d) => d.p === p);
-  if (flying || (!home && !done) || p === (visiting >= 0 ? visiting : state.planet)) return;
+  if (flying || p === (visiting >= 0 ? visiting : state.planet)) return;
   flying = true;
   select(-1);
   const def = PLANETS[p];
@@ -722,7 +729,7 @@ function travel(p) {
     leaveGalaxy();
     resetLive();
     visiting = home ? -1 : p;
-    const town = home ? state.buildings : unpackBuildings(done.b);
+    const town = home ? state.buildings : done ? unpackBuildings(done.b) : new Array(slots.length).fill(null);
     visitTown = home ? null : town;
     for (let i = 0; i < slots.length; i++) world.syncBuilding(i, null, false);
     world.buildLand(def);
@@ -733,7 +740,7 @@ function travel(p) {
     world.setRing(-1, false);
     const first = town.findIndex(Boolean);
     world.pivot.quaternion.copy(world.focusQuaternion(first >= 0 ? first : 11, new THREE.Quaternion()));
-    hud.setVisit(home ? null : { title: `${def.icon} ${def.name}`, home: t('map.goHome') });
+    hud.setVisit(home ? null : { title: `${def.icon} ${def.name}${done ? '' : ' · ' + t('map.peekTag')}`, home: t('map.goHome') });
     hud.hint(home && E.builtCount(state) === 0 ? t('hint.first') : null);
     hud.setFly(false);
     setTimeout(() => { flying = false; }, PLANET.flightSec * 1000 - 600);
