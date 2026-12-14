@@ -1,15 +1,15 @@
 // Planets (stage 2): a completed planet opens the flight to the next one. Pure; no DOM, no three.
-import { ECONOMY, PLANETS, WORLD } from '../balance/config.js';
-import { isComplete } from './achievements.js';
+import { ECONOMY, PLANET, PLANETS, WORLD } from '../balance/config.js';
 import { packBuildings } from './state.js';
 import { costMul } from './economy.js';
 
 export const currentPlanet = (state) => PLANETS[state.planet] || PLANETS[0];
 export const nextPlanet = (state) => PLANETS[state.planet + 1] || null;
 
-// The flight is open once every slot is at max level and there is a planet left to fly to.
+// The flight is open once every slot is built up to PLANET.flyLevel and there is a planet left to fly to.
+export const readyToFly = (state) => state.buildings.every((b) => b && b.l >= PLANET.flyLevel);
 export function canFly(state) {
-  return !!nextPlanet(state) && isComplete(state);
+  return !!nextPlanet(state) && readyToFly(state);
 }
 
 // Moves the town to the next planet: the finished town is kept in state.done (its bonus and the planet map),

@@ -104,11 +104,11 @@ export const COLONY = Object.freeze({
 });
 
 export const ECONOMY = Object.freeze({
-  startCoins: 30,
+  startCoins: 50,
   buildGrowth: 1.16,      // build cost × growth^(buildings already placed)
   typeGrowth: 2,          //   × typeGrowth^(buildings of the same type): a mixed town is cheaper than 20 houses
-  upgradeBaseMul: 19,     // upgrade L→L+1 = cost × 19 × 7^(L−1)
-  upgradeGrowth: 7,
+  upgradeBaseMul: 16,     // upgrade L→L+1 = cost × 16 × 6^(L−1)
+  upgradeGrowth: 6,
   incomeLevelGrowth: 2,   // income × 2^(L−1)
   maxLevel: 5,
   parkBonusPerLevel: 0.12,
@@ -145,7 +145,8 @@ export const PLANETS = Object.freeze([
 ]);
 export const PLANET = Object.freeze({
   incomeBonus: 0.5,       // + to every income per completed planet (×1.5, ×2, ×2.5)
-  costMul: Object.freeze([1, 2, 3.5, 5, 7, 9.5, 12]), // prices and unlock thresholds per planet: each next one takes longer
+  flyLevel: 4,            // the flight opens once every slot is built and at least at this level
+  costMul: Object.freeze([1, 1.8, 3, 4.2, 5.6, 7.2, 9]), // prices and unlock thresholds per planet: each next one takes longer
   flightSec: 2.4,         // flight animation; the new land is built while the screen is covered
 });
 

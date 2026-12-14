@@ -567,7 +567,7 @@ function showComplete() {
     const mul = 1 + PLANET.incomeBonus * (state.done.length + 1);
     hud.modal({
       icon: next.icon, title: t('fly.title'),
-      text: t('fly.text', { n: slots.length, l: ECONOMY.maxLevel, name: next.name, mul }),
+      text: t('fly.text', { n: slots.length, l: PLANET.flyLevel, name: next.name, mul }),
       buttons: [
         { label: t('fly.later'), kind: 'plain', onClick: () => {} },
         { label: t('fly.go'), kind: 'primary', onClick: () => doFly() },
@@ -1149,7 +1149,7 @@ function residentTap() {
 
 function checkRetention() {
   if (beta.on) return;   // no quests, achievements or flight offers in the sandbox
-  if (visiting < 0 && (pendingComplete || (!completeShown && !flying && isComplete(state)))) showComplete();
+  if (visiting < 0 && (pendingComplete || (!completeShown && !flying && (canFly(state) || isComplete(state))))) showComplete();
   hud.setFly(canFly(state) && !flying && visiting < 0);
   const ctx = retentionCtx();
   if (E.builtCount(state) > 0 && ensureQuests(state, ctx) && hud.sheetKey.startsWith('q')) hud.showQuests(questItems(ctx));
