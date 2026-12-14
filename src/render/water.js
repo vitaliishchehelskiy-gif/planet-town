@@ -138,7 +138,7 @@ export function createWater(R, terrain) {
       // Band-limited noise: an octave finer than a pixel fades to its mean instead of aliasing into grain.
       float n3a(vec3 x) { return mix(n3(x), 0.5, smoothstep(0.3, 0.8, length(fwidth(x)))); }
       void main() {
-        float e = vEdge;
+        float e = clamp(vEdge, 0.0, 1.0);
         float flowing = 1.0 - uIce;
         float t = uTime;
         float pondW = step(0.5, vPond);
@@ -177,11 +177,11 @@ export function createWater(R, terrain) {
         // Foam: white water where the current is fast near the banks, a thin lapping line on pond shores.
         float rap = clamp((vSpeed - 0.95) * 2.0, 0.0, 1.0) * (1.0 - pondW);
         float foam = smoothstep(0.55, 0.9, e) * smoothstep(0.62, 0.85, n3a(qb * 1.4 + 2.0)) * (0.25 + 0.75 * rap);
-        foam += pondW * smoothstep(0.84, 0.93, e) * smoothstep(0.98, 0.9, e) * smoothstep(0.4, 0.7, n3a(qa * 2.0 + 7.0)) * 0.6;
+        foam += pondW * smoothstep(0.84, 0.93, e) * (1.0 - smoothstep(0.9, 0.98, e)) * smoothstep(0.4, 0.7, n3a(qa * 2.0 + 7.0)) * 0.6;
         col = mix(col, vec3(0.92, 0.96, 0.97) * mix(0.3, 0.95, uDay), clamp(foam, 0.0, 1.0) * 0.55 * flowing);
 
         // Winter: frozen, matte with cracks.
-        float crack = smoothstep(0.03, 0.0, abs(n3(vP * 5.0) - 0.5)) * (1.0 - smoothstep(0.3, 0.8, length(fwidth(vP * 5.0))));
+        float crack = (1.0 - smoothstep(0.0, 0.03, abs(n3(vP * 5.0) - 0.5))) * (1.0 - smoothstep(0.3, 0.8, length(fwidth(vP * 5.0))));
         vec3 ice = uIceCol * (0.86 + 0.14 * n3a(vP * 9.0)) * (1.0 - 0.25 * crack) * mix(0.35, 1.0, uDay);
         col = mix(col, ice, uIce);
 
@@ -206,7 +206,7 @@ export function createWater(R, terrain) {
         alpha = clamp(alpha, 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, e));
         alpha = mix(alpha, 1.0 - smoothstep(0.85, 1.0, e), uIce);
         alpha = mix(alpha, 1.0 - smoothstep(0.88, 1.0, e), uLava);
-        gl_FragColor = vec4(col, alpha);
+        gl_FragColor = vec4(clamp(col, 0.0, 3.0), clamp(alpha, 0.0, 1.0));
         #include <colorspace_fragment>
       }`,
     transparent: true,

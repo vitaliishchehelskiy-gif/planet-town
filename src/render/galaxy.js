@@ -59,7 +59,7 @@ vec3 surface(vec3 d) {
     col = mix(col, vec3(0.75, 0.55, 0.4), 0.4 * max(0.0, sin(lat * 3.1416 * 9.0 + 1.3)) * (1.0 - belt));
     vec3 sp = vec3(0.72, -0.32, 0.61);
     vec3 q = d - normalize(sp); q.y *= 1.9;
-    float s = smoothstep(0.32, 0.18, length(q));
+    float s = (1.0 - smoothstep(0.18, 0.32, length(q)));
     return mix(col, vec3(0.72, 0.24, 0.12), s);
   }
   if (uKind == 4) { // Venus: black basalt with glowing lava rivers
@@ -86,7 +86,7 @@ vec3 surface(vec3 d) {
   vec3 col = mix(vec3(0.62, 0.5, 0.4), vec3(0.86, 0.8, 0.72), sFbm(d * 3.0));
   col = mix(col, vec3(0.32, 0.2, 0.15), smoothstep(0.58, 0.64, sFbm(d * 2.0 + 5.0)) * 0.8);
   vec3 h = d - normalize(vec3(0.3, 0.05, 1.0));
-  float heart = smoothstep(0.45, 0.35, length(h + vec3(0.08, 0.0, 0.0) * sign(h.x)) + 0.1 * sNoise(d * 7.0));
+  float heart = (1.0 - smoothstep(0.35, 0.45, length(h + vec3(0.08, 0.0, 0.0) * sign(h.x)) + 0.1 * sNoise(d * 7.0)));
   return mix(col, vec3(0.97, 0.95, 0.92), heart);
 }
 void main() {

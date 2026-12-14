@@ -39,9 +39,9 @@ vec3 surfShade(out float em) {
   if (s == 1) { // plaster: soft blotches, fine sand grit, hairline cracks, damp and dirty near the ground
     float blot = sFbm(p * 9.0);
     float sand = aaNoise(p * 95.0);
-    float crack = smoothstep(0.025, 0.0, abs(sNoise(p * 6.0) - 0.5)) * smoothstep(0.6, 0.75, sNoise(p * 2.1 + 9.0)) * aaFade(p * 6.0);
+    float crack = (1.0 - smoothstep(0.0, 0.025, abs(sNoise(p * 6.0) - 0.5))) * smoothstep(0.6, 0.75, sNoise(p * 2.1 + 9.0)) * aaFade(p * 6.0);
     k *= (0.9 + 0.13 * blot) * (0.94 + 0.09 * sand) * (1.0 - 0.3 * crack);
-    tint = mix(vec3(1.0), vec3(0.92, 0.89, 0.83), smoothstep(0.32, 0.02, p.y) * 0.7);
+    tint = mix(vec3(1.0), vec3(0.92, 0.89, 0.83), (1.0 - smoothstep(0.02, 0.32, p.y)) * 0.7);
     sBH = 0.5 * sand + 0.4 * blot - 0.8 * crack;
   } else if (s == 2 && !top) { // brick: every brick its own hue, recessed light mortar, chipped edges
     vec2 b = uv / vec2(0.12, 0.062); b.x += 0.5 * mod(floor(b.y), 2.0);
@@ -57,13 +57,13 @@ vec3 surfShade(out float em) {
   } else if (s == 3) { // wooden planks: seams, board-to-board shade, flowing grain lines, the odd knot
     float x = (top ? p.x : uv.x) / 0.085; float f = fract(x); float id = floor(x);
     float along = top ? p.z : uv.y;
-    float seam = smoothstep(0.0, 0.06, f) * smoothstep(1.0, 0.94, f);
+    float seam = smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.94, 1.0, f));
     seam = mix(1.0, seam, aaFade(vec3(x * 2.0, 0.0, 0.0)));
     float warp = sNoise(vec3(f * 2.0, along * 3.0, id)) * 7.0;
     float lines = 0.5 + 0.5 * sin((f * 11.0 + warp) * 3.1416);
     lines = mix(0.5, lines, aaFade(vec3(f * 11.0, along * 3.0, 0.0) / 0.085));
     vec2 kp = vec2(f - 0.5, fract(along * 1.7 + sHash(vec3(id, 4.0, 4.0))) - 0.5) * vec2(1.0, 2.5);
-    float knot = smoothstep(0.12, 0.0, length(kp)) * step(0.6, sHash(vec3(id, 5.0, 5.0)));
+    float knot = (1.0 - smoothstep(0.0, 0.12, length(kp))) * step(0.6, sHash(vec3(id, 5.0, 5.0)));
     k *= mix(0.5, 1.0, seam) * (0.84 + 0.18 * sHash(vec3(id, 1.0, 2.0))) * (0.84 + 0.2 * lines) * (1.0 - 0.45 * knot);
     tint = mix(vec3(1.0), vec3(1.06, 0.97, 0.88), sHash(vec3(id, 6.0, 1.0)));
     sBH = seam * 0.8 + 0.25 * lines - 0.3 * knot;
@@ -96,7 +96,7 @@ vec3 surfShade(out float em) {
     float frame = smoothstep(0.05, 0.09, 0.5 - max(abs(w.x), abs(w.y)));
     float cross = smoothstep(0.02, 0.045, min(abs(w.x), abs(w.y)));
     float glass = frame * cross;
-    float sheen = 0.7 + 0.25 * smoothstep(-0.2, 0.5, w.y - w.x) + 0.25 * smoothstep(0.06, 0.0, abs(w.x + w.y - 0.15));
+    float sheen = 0.7 + 0.25 * smoothstep(-0.2, 0.5, w.y - w.x) + 0.25 * (1.0 - smoothstep(0.0, 0.06, abs(w.x + w.y - 0.15)));
     k = mix(1.15, sheen, glass);
     em = mix(0.06, 1.0, glass) * (0.85 + 0.15 * smoothstep(-0.5, 0.3, -w.y));
     sBH = (1.0 - glass) * 0.6;
@@ -115,7 +115,7 @@ vec3 surfShade(out float em) {
     float bw = 0.13 + 0.07 * sHash(vec3(row, 9.0, 1.0));
     vec2 b = vec2(uv.x / bw + sHash(vec3(row, 2.0, 2.0)), uv.y / rowH);
     vec2 f = fract(b); vec2 id = floor(b);
-    float m = smoothstep(0.0, 0.06, f.x) * smoothstep(1.0, 0.94, f.x) * smoothstep(0.0, 0.1, f.y) * smoothstep(1.0, 0.9, f.y);
+    float m = smoothstep(0.0, 0.06, f.x) * (1.0 - smoothstep(0.94, 1.0, f.x)) * smoothstep(0.0, 0.1, f.y) * (1.0 - smoothstep(0.9, 1.0, f.y));
     m = mix(1.0, m, aaFade(vec3(b * 2.0, 0.0)));
     float tone = sHash(vec3(id, 9.0));
     float pit = aaNoise(p * 60.0);
@@ -138,7 +138,7 @@ vec3 surfShade(out float em) {
     float m = aaNoise(p * 22.0) * 0.6 + aaNoise(p * 48.0 + 5.0) * 0.4;
     float clump = sFbm(p * 5.0);
     float leaves = smoothstep(0.3, 0.8, m);
-    float gap = smoothstep(0.3, 0.14, m);
+    float gap = (1.0 - smoothstep(0.14, 0.3, m));
     k *= mix(0.66, 1.1, leaves) * (0.84 + 0.24 * clump) * (1.0 - 0.35 * gap);
     tint = mix(vec3(0.86, 0.94, 1.06), vec3(1.07, 1.05, 0.86), leaves);
     sBH = (leaves * 0.7 + clump * 0.5 - gap * 0.6) * 2.5;
@@ -275,7 +275,7 @@ vec3 alienGround(vec3 base, vec3 p, float fine) {
     float wisp = smoothstep(0.58, 0.8, sFbm(q * 2.6 + 3.0 * warp));
     vec3 c = base * (0.82 + 0.36 * w);
     c = mix(c, vec3(1.0, 0.96, 0.9) * max(max(base.r, base.g), 0.4) * 1.1, wisp * 0.35);
-    c = mix(c, base * vec3(0.7, 0.55, 0.45), smoothstep(0.35, 0.2, w) * 0.4);
+    c = mix(c, base * vec3(0.7, 0.55, 0.45), (1.0 - smoothstep(0.2, 0.35, w)) * 0.4);
     sStyleH = 0.02 * w;
     return c;
   }
@@ -355,7 +355,7 @@ vec3 groundShade(vec3 base, out float em) {
   vec3 p = vSPos * uGroundScale;
   float grain = 1.0;
 #ifdef GROUND_TERRAIN
-  sWet = smoothstep(-0.012, -0.04, length(vSPos) - uR) * uGrain; // river / pond bed: smooth silt, no grass grain
+  sWet = (1.0 - smoothstep(-0.04, -0.012, length(vSPos) - uR)) * uGrain; // river / pond bed: smooth silt, no grass grain
   grain = uGrain;
 #endif
   float big = sFbm(p * 0.9);
@@ -379,9 +379,9 @@ vec3 groundShade(vec3 base, out float em) {
   sRock = smoothstep(0.08, 0.2, slope + 0.06 * jag) * smoothstep(0.12, 0.25, h) + smoothstep(0.5, 0.75, h + 0.15 * jag);
   sRock = clamp(sRock, 0.0, 1.0);
   float strata = 0.9 + 0.1 * sin(h * 30.0 + sNoise(p * 3.0) * 6.0);
-  float cracks = smoothstep(0.06, 0.0, abs(sNoise(p * 9.0) - 0.5));
+  float cracks = (1.0 - smoothstep(0.0, 0.06, abs(sNoise(p * 9.0) - 0.5)));
   vec3 rock = mix(uRockA, uRockB, sFbm(p * 2.6)) * strata * (1.0 - 0.35 * cracks) * (0.85 + 0.22 * fine);
-  rock = mix(rock, base * 0.75, 0.25 * smoothstep(0.25, 0.1, slope)); // moss on the gentler rock
+  rock = mix(rock, base * 0.75, 0.25 * (1.0 - smoothstep(0.1, 0.25, slope))); // moss on the gentler rock
   rock = mix(rock, rock * base / max(max(base.r, base.g), 0.001), 0.12);
   col = mix(col, rock, sRock * uGrain);
   float cap = smoothstep(0.7, 0.86, h + 0.12 * jag) * (1.0 - 0.6 * smoothstep(0.12, 0.3, slope));
@@ -417,7 +417,8 @@ const bump = (height) => /* glsl */ `
   vec2 dh = vec2(dFdx(bh), dFdy(bh));
   vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
   float det = dot(dpx, r1);
-  normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+  vec3 bn = abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2);
+  if (dot(bn, bn) > 1e-30) normal = normalize(bn); // tiny det on small far pixels: keep the normal instead of a NaN
 }
 `;
 
@@ -432,7 +433,7 @@ const SHINE = (building) => /* glsl */ `
   float sFull = dot(diffuseColor.rgb, vec3(0.333)) * dot(directionalLights[0].color, vec3(0.333)) * RECIPROCAL_PI * max(sNL, 0.05);
   float sLit = clamp(dot(reflectedLight.directDiffuse, vec3(0.333)) / max(sFull, 1e-4), 0.0, 1.0);
   float sH = max(dot(normal, normalize(sL + sV)), 0.0);
-  outgoingLight += directionalLights[0].color * (sSpec * pow(sH, sShine) * sNL * sLit);
+  outgoingLight += directionalLights[0].color * clamp(sSpec * pow(sH, sShine) * sNL * sLit, 0.0, 1.5);
 #if NUM_HEMI_LIGHTS > 0 && ${building ? 1 : 0}
   float sRim = pow(1.0 - max(dot(normal, sV), 0.0), 3.0);
   outgoingLight += hemisphereLights[0].skyColor * diffuseColor.rgb * sRim * 0.18;

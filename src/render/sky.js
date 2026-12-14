@@ -167,7 +167,7 @@ export function createSky(world) {
         vec2 o = vec2(vSeed * 17.3, vSeed * 9.1);
         float n = n2(q * 2.3 + o + uTime * 0.03) * 0.6 + n2(q * 5.3 - o) * 0.4;
         float d = length(q) + (n - 0.5) * 0.65;          // cauliflower edge
-        float a = smoothstep(1.0, 0.2, d) * uOpacity * vAlpha;
+        float a = (1.0 - smoothstep(0.2, 1.0, d)) * uOpacity * vAlpha;
         if (a < 0.004) discard;
         float lit = 0.22 + 0.42 * vH + 0.32 * clamp(vLight, 0.0, 1.0) + 0.2 * (vUv.y - 0.5) + 0.14 * (n - 0.5);
         vec3 col = mix(uShade, uLit, clamp(lit, 0.0, 1.0));

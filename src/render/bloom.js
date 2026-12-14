@@ -79,7 +79,7 @@ export function createBloom(renderer, { threshold = 1.05, knee = 0.45, strength 
         // Light grade: a touch more colour and a soft vignette.
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = max(mix(vec3(l), c, 1.08), 0.0);
-        c *= mix(0.84, 1.0, smoothstep(0.85, 0.3, length(vUv - 0.5)));
+        c *= mix(0.84, 1.0, (1.0 - smoothstep(0.3, 0.85, length(vUv - 0.5))));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
