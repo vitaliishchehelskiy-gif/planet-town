@@ -49,6 +49,31 @@ try {
   platform.logWarning('load failed, saving disabled for this session: ' + e.message);
 }
 const inPlayables = platform.name === 'youtube';
+// First launch on the web: ask for the language (Playables must follow the SDK locale).
+if (!langPick && !inPlayables && !state.lastSeen) {
+  const pick = await pickLanguage(getLang());
+  setLang(pick);
+  try { localStorage.setItem(LANG_KEY, pick); } catch { /* storage blocked */ }
+  document.documentElement.lang = getLang();
+  canvas.setAttribute('aria-label', t('hud.planet'));
+}
+function pickLanguage(suggested) {
+  return new Promise((resolve) => {
+    const box = document.createElement('div');
+    box.className = 'lang-pick';
+    box.innerHTML = '<div class="lang-card"><div class="lang-globe">🌍</div><div class="lang-title">Planet Town</div>'
+      + '<div class="lang-sub">Выбери язык · Choose language</div>'
+      + `<button data-l="ru" class="${suggested === 'ru' ? 'main' : ''}">Русский</button>`
+      + `<button data-l="en" class="${suggested === 'en' ? 'main' : ''}">English</button></div>`;
+    box.addEventListener('click', (e) => {
+      const l = e.target.closest('button')?.dataset.l;
+      if (!l) return;
+      box.remove();
+      resolve(l);
+    });
+    document.body.append(box);
+  });
+}
 // Building names and the resource follow the home planet's civilisation.
 const applyTheme = () => setTheme(currentPlanet(state).id, currentPlanet(state).res);
 applyTheme();

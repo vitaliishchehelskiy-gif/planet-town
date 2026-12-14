@@ -54,19 +54,39 @@ export function createHud(root, actions) {
   };
   btn('+', t('hud.zoomIn'), () => actions.onZoom(0.85)).classList.add('zoom-btn');
   btn('−', t('hud.zoomOut'), () => actions.onZoom(1 / 0.85)).classList.add('zoom-btn', 'gap-after');
-  // One menu for everything else: quests, achievements, empire, planets, settings, beta.
-  const menuBtn = btn('☰', t('menu.title'), () => openMenu());
-  menuBtn.classList.add('menu-btn');
-  const questDot = h('span', 'dot');
-  questDot.hidden = true;
-  menuBtn.append(questDot);
-  let questCount = 0;
   // Flight to the next planet: shown once the current planet is complete.
   const flyBtn = btn('🚀', t('hud.fly'), () => actions.onFly());
   flyBtn.classList.add('fly');
   flyBtn.hidden = true;
-  btn('🌌', t('hud.map'), () => actions.onPlanets()).classList.add('map');
-  const setBtn = menuBtn; // glows while the beta test is on
+
+  // Bottom tab bar: every window has exactly one button, here. A tap on the open tab closes it.
+  const dock = h('nav', 'dock');
+  let dockOn = null;
+  const setDock = (b) => { dockOn = b; for (const x of dock.children) x.classList.toggle('on', x === b); };
+  const tab = (icon, label, fn) => {
+    const b = h('button', 'dock-btn');
+    b.append(h('span', 'dock-ico', icon), h('span', 'dock-label', label));
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', () => {
+      const again = dockOn === b && modalOpen;
+      closeModal();
+      if (again) return;
+      actions.onOpenMenu?.();
+      fn();
+      if (modalOpen) setDock(b);
+    });
+    dock.append(b);
+    return b;
+  };
+  const questTab = tab('📜', t('dock.quests'), () => actions.onQuests());
+  tab('🏆', t('dock.ach'), () => actions.onAchievements());
+  tab('🏛️', t('dock.emp'), () => actions.onEmpire());
+  tab('🌌', t('dock.map'), () => actions.onPlanets());
+  const setBtn = tab('⚙️', t('dock.set'), () => openSettings()); // glows while the beta test is on
+  const questDot = h('span', 'dot');
+  questDot.hidden = true;
+  questTab.append(questDot);
+  let questCount = 0;
   const fpsEl = h('div', 'fps-badge');
   fpsEl.hidden = true;
   let soundOn = true, hasSound = true, hasFull = true, betaOn = false;
@@ -114,7 +134,8 @@ export function createHud(root, actions) {
   disStop.addEventListener('click', () => actions.onDisasterStop());
   disCard.append(disText, disStop);
 
-  root.append(money, flare, season, side, fpsEl, visit, disCard, hint, toasts, floats, flyers, resident, panel, gx, modalLayer, flightLayer);
+  // The dock sits under the modal layer: a sheet's backdrop stops above it (tabs stay usable), a reward window covers it.
+  root.append(money, flare, season, side, fpsEl, visit, disCard, hint, toasts, floats, flyers, resident, panel, dock, gx, modalLayer, flightLayer);
 
   // Panel content is built once per open and updated in place, so taps never hit a replaced node.
   let panelKey = '';
@@ -130,6 +151,7 @@ export function createHud(root, actions) {
     panelKey = 'b' + slotId;
     panel.innerHTML = '';
     panel.className = 'panel build';
+    root.classList.add('panel-open'); // the build panel takes the dock's place
     const head = h('div', 'panel-head');
     const instant = adButton(t('panel.instantBuild'), () => actions.onInstant());
     const ticket = h('div', 'ticket');
@@ -154,6 +176,7 @@ export function createHud(root, actions) {
     panelKey = 'u' + slotId;
     panel.innerHTML = '';
     panel.className = 'panel upgrade';
+    root.classList.add('panel-open');
     const head = h('div', 'panel-head');
     const title = h('div', 'panel-title');
     const instant = adButton(t('panel.instantUp'), () => actions.onInstant());
@@ -184,9 +207,8 @@ export function createHud(root, actions) {
     sheet.rows = null;
     modalLayer.className = 'modal-layer hidden';
     modalLayer.innerHTML = '';
-    viaMenu = false;
+    if (dockOn) setDock(null);
   }
-  let viaMenu = false; // the open window was reached from the menu: it gets a back arrow
 
   // A scrollable list window (quests, achievements) with a close button; a tap on the backdrop closes it too.
   function openSheet(key, title, subtitle) {
@@ -195,22 +217,14 @@ export function createHud(root, actions) {
     escAction = closeModal;
     sheet.key = key;
     modalLayer.innerHTML = '';
-    modalLayer.className = 'modal-layer';
+    modalLayer.className = 'modal-layer sheets';
     const box = h('div', 'modal sheet');
     if (same) box.style.animation = 'none';
     const head = h('div', 'sheet-head');
     const close = h('button', 'close', '✕');
     close.setAttribute('aria-label', t('hud.close'));
     close.addEventListener('click', closeModal);
-    const titleEl = h('div', 'modal-title', title);
-    if (viaMenu && key !== 'menu') {
-      const back = h('button', 'close back', '‹');
-      back.setAttribute('aria-label', t('menu.back'));
-      back.addEventListener('click', () => openMenu());
-      const left = h('div', 'sheet-left');
-      left.append(back, titleEl);
-      head.append(left, close);
-    } else head.append(titleEl, close);
+    head.append(h('div', 'modal-title', title), close);
     const list = h('div', 'sheet-list');
     box.append(head, h('div', 'modal-text', subtitle), list);
     modalLayer.append(box);
@@ -218,33 +232,10 @@ export function createHud(root, actions) {
     return { box, list };
   }
 
-  // ---------- Main menu: one hub for quests, achievements, empire, planets, settings and the beta test ----------
-  function openMenu() {
-    closeModal();
-    actions.onOpenMenu?.();
-    const { box, list } = openSheet('menu', t('menu.title'), t('menu.sub'));
-    box.classList.add('menu-sheet');
-    list.classList.add('menu-grid');
-    const tile = (icon, name, sub, cls, onClick, badge = 0) => {
-      const b = h('button', 'mtile ' + cls);
-      b.append(h('div', 'mtile-ico', icon), h('div', 'mtile-name', name), h('div', 'mtile-sub', sub));
-      if (badge > 0) b.append(h('span', 'dot', String(badge)));
-      b.addEventListener('click', () => { viaMenu = true; onClick(); });
-      list.append(b);
-    };
-    tile('📜', t('hud.quests'), t('menu.questsSub'), 'c-blue', () => actions.onQuests(), questCount);
-    tile('🏆', t('hud.achievements'), t('menu.achSub'), 'c-gold', () => actions.onAchievements());
-    tile('🏛️', t('menu.emp'), t('menu.empSub'), 'c-teal', () => actions.onEmpire());
-    tile('🌌', t('hud.map'), t('menu.mapSub'), 'c-purple', () => { closeModal(); actions.onPlanets(); });
-    tile('⚙️', t('set.title'), t('set.sub'), 'c-gray', () => openSettings());
-    tile('🧪', t('hud.beta'), betaOn ? t('set.betaOn') : t('set.betaSub'), 'c-pink', () => { closeModal(); actions.onBeta(); });
-  }
-
-  // ---------- Settings: sound, graphics, language, progress ----------
+  // ---------- Settings: sound, graphics, language, beta test, progress ----------
   // Values come from actions.getSettings(); every change goes to actions.onSetting(key, value) and the
   // screen redraws in place (scroll kept). Sliders report live and do not redraw, so a drag is never cut.
   function openSettings() {
-    viaMenu = true;
     const keepScroll = sheet.key === 'settings' ? modalLayer.querySelector('.sheet-list')?.scrollTop || 0 : 0;
     const s = actions.getSettings();
     const { list } = openSheet('settings', t('set.title'), t('set.sub'));
@@ -309,6 +300,11 @@ export function createHud(root, actions) {
     const lng = section('🌐', t('set.secLang'));
     line(lng, t('set.lang'), seg([['ru', 'Русский'], ['en', 'English']], s.lang, (v) => actions.onSetting('lang', v)));
 
+    const beta = section('🧪', t('hud.beta'));
+    const bb = h('button', 'set-btn', t('set.betaBtn'));
+    bb.addEventListener('click', () => { closeModal(); actions.onBeta(); });
+    line(beta, t('hud.beta'), bb, betaOn ? t('set.betaOn') : t('set.betaSub'));
+
     const prog = section('💾', t('set.secProgress'));
     const reset = h('button', 'set-btn danger', t('set.reset'));
     reset.addEventListener('click', () => actions.onSetting('reset'));
@@ -353,7 +349,6 @@ export function createHud(root, actions) {
     },
     // FPS readout (settings → show FPS); null hides it.
     setFps(text) { fpsEl.hidden = text == null; if (text != null && fpsEl.textContent !== text) fpsEl.textContent = text; },
-    openMenu() { openMenu(); },
     hideSound() { hasSound = false; },
     hideFullscreen() { hasFull = false; },
     onFullscreenKey() { if (hasFull) actions.onFullscreen(); },
@@ -409,6 +404,7 @@ export function createHud(root, actions) {
       panelKey = '';
       refs = null;
       panel.className = 'panel hidden';
+      root.classList.remove('panel-open');
     },
     hint(text) {
       hint.textContent = text || '';
@@ -549,7 +545,7 @@ export function createHud(root, actions) {
     setBeta(on) {
       betaTag.hidden = !on;
       betaOn = on;
-      setBtn.classList.toggle('on', on);
+      setBtn.classList.toggle('beta', on);
     },
     // Resource icon of the home planet (after a flight).
     setResource() {
