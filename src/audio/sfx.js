@@ -27,7 +27,8 @@ export function createSfx() {
 
   const live = () => platformOn && !adMute && !paused;
   const audible = () => enabled && live();
-  const buzz = (p) => { if (vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch (e) { /* blocked */ } };
+  // Only after the player has touched the page: browsers refuse (and log an error) before that.
+  const buzz = (p) => { if (vibrate && navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) try { navigator.vibrate(p); } catch (e) { /* blocked */ } };
 
   function apply() {
     if (master) master.gain.value = audible() ? 0.5 : 0;
