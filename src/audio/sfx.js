@@ -24,6 +24,7 @@ export function createSfx() {
   function apply() {
     if (master) master.gain.value = audible() ? 0.5 : 0;
     if (ctx) (live() ? ctx.resume() : ctx.suspend()).catch(() => {});
+    if (keepAlive) { if (audible()) keepAlive.play().catch(() => {}); else keepAlive.pause(); }
   }
 
   function tone(freq, dur, { type = 'sine', vol = 0.3, slide = 0, delay = 0 } = {}) {
@@ -42,11 +43,37 @@ export function createSfx() {
     o.stop(t + dur + 0.02);
   }
 
+  // iOS: the ring/silent switch mutes Web Audio unless the page's audio session is "playback".
+  // Newer Safari has navigator.audioSession; older ones switch to playback while an <audio> element
+  // plays, so a looping silent clip keeps the session open.
+  let keepAlive = null;
+  function playbackSession() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
+    if (keepAlive || !/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return;
+    const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+    const s = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+    s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+    v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+    keepAlive = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+    keepAlive.loop = true;
+    keepAlive.setAttribute('playsinline', '');
+  }
+
+  function unlock() {
+    ensure();
+    playbackSession();
+    if (keepAlive && live() && enabled && keepAlive.paused) keepAlive.play().catch(() => {});
+    if (ctx && ctx.state !== 'running' && live()) ctx.resume().catch(() => {});
+  }
+  // Browsers (iOS above all) only let audio start inside a real gesture: pointerup / touchend / click / key,
+  // not pointerdown. Listen on the whole page so any first tap anywhere turns the sound on.
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
+  // Back from another app / tab: iOS leaves the context "interrupted".
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && live()) ctx.resume().catch(() => {}); });
+
   return {
-    unlock() {
-      ensure();
-      if (ctx && ctx.state === 'suspended' && live()) ctx.resume();
-    },
+    unlock,
     setEnabled(on) { enabled = on; apply(); },
     setPaused(on) { paused = on; apply(); },
     setAllowed(on) { platformOn = on; apply(); },
