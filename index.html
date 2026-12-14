@@ -194,7 +194,8 @@
     .gx-name { font-size: 16px; font-weight: 800; }
     .gx-status { font-size: 12px; opacity: 0.8; }
     .gx-label.locked { opacity: 0.6; }
-    .gx-label.next { border-color: #ffd43b !important; box-shadow: 0 0 14px rgba(255, 212, 59, 0.6); animation: pulse 1.6s ease-in-out infinite; }
+    .gx-label.next { border-color: #ffd43b !important; box-shadow: 0 0 14px rgba(255, 212, 59, 0.6); animation: gxpulse 1.6s ease-in-out infinite; }
+    @keyframes gxpulse { 50% { scale: 1.07; box-shadow: 0 0 22px rgba(255, 212, 59, 0.9); } } /* scale, not transform: transform holds the label position */
     .gx-label.here .gx-name::before { content: '📍 '; }
     .gx-label.sel { background: rgba(112, 72, 232, 0.85) !important; border-color: #fff !important; }
     .gx-card { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100% - 24px)); box-sizing: border-box;
@@ -253,9 +254,9 @@
     .erow.stat .qcount { font-size: 15px; font-weight: 700; color: #3b3355; }
     .bcard.limit, .bcard.res { opacity: 0.55; }
     .resident { position: absolute; left: 0; top: 0; width: 48px; height: 48px; border-radius: 50% 50% 50% 8px; background: #fff !important; font-size: 26px;
-      box-shadow: 0 4px 14px rgba(60, 50, 110, 0.35); animation: bob 1.6s ease-in-out infinite; }
+      box-shadow: 0 4px 14px rgba(60, 50, 110, 0.35); animation: rbob 1.6s ease-in-out infinite; }
     .resident.ready { background: linear-gradient(#d3f9d8, #8ce99a) !important; }
-    @keyframes bob { 50% { margin-top: -6px; } }
+    @keyframes rbob { 50% { margin-top: -6px; } }
     .flyers { position: absolute; inset: 0; overflow: hidden; }
     .flyer { position: absolute; width: 64px; height: 64px; font-size: 44px; background: none !important; filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.8)); }
     .flyer.small { font-size: 34px; }
