@@ -147,6 +147,7 @@ const hud = createHud(document.getElementById('hud'), {
     hud.toast(t('quality.toast', { q: t('quality.' + state.quality) }));
     save();
   },
+  qualityName: () => t('quality.' + state.quality),
   onFullscreen: () => {
     const d = document;
     (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {});

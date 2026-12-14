@@ -54,7 +54,6 @@ export function createHud(root, actions) {
   };
   btn('+', t('hud.zoomIn'), () => actions.onZoom(0.85)).classList.add('zoom-btn');
   btn('−', t('hud.zoomOut'), () => actions.onZoom(1 / 0.85)).classList.add('zoom-btn', 'gap-after');
-  const soundBtn = btn('🔊', t('hud.sound'), () => actions.onSound());
   const questBtn = btn('📜', t('hud.quests'), () => actions.onQuests());
   const questDot = h('span', 'dot');
   questDot.hidden = true;
@@ -66,11 +65,10 @@ export function createHud(root, actions) {
   flyBtn.hidden = true;
   btn('🌌', t('hud.map'), () => actions.onPlanets()).classList.add('map');
   btn('🏛️', t('hud.empire'), () => actions.onEmpire());
-  const betaBtn = btn('🧪', t('hud.beta'), () => actions.onBeta());
-  betaBtn.classList.add('beta-btn');
-  btn('⚙️', t('hud.quality'), () => actions.onQuality());
-  const fullBtn = btn('⛶', t('hud.fullscreen'), () => actions.onFullscreen());
-  fullBtn.classList.add('full-btn');
+  // Settings menu: sound, graphics, fullscreen and the beta test live here instead of on the side.
+  const setBtn = btn('⚙️', t('set.title'), () => openSettings());
+  setBtn.classList.add('beta-btn');
+  let soundOn = true, hasSound = true, hasFull = true, betaOn = false;
 
   // Visiting a completed planet: its name and the way home, where the build panel usually is.
   const visit = h('div', 'card visit hidden');
@@ -207,6 +205,23 @@ export function createHud(root, actions) {
     return { box, list };
   }
 
+  // Settings sheet: each row toggles or cycles a setting and the sheet redraws with the new value.
+  function openSettings() {
+    const { list } = openSheet('settings', t('set.title'), t('set.sub'));
+    const row = (icon, text, sub, onClick) => {
+      const r = h('button', 'qrow brow');
+      const body = h('div', 'qbody');
+      body.append(h('div', 'qtext', text), h('div', 'qcount', sub));
+      r.append(h('div', 'qico', icon), body);
+      r.addEventListener('click', onClick);
+      list.append(r);
+    };
+    if (hasSound) row(soundOn ? '🔊' : '🔇', t('hud.sound'), soundOn ? t('set.on') : t('set.off'), () => actions.onSound());
+    row('🎨', t('hud.quality'), actions.qualityName(), () => { actions.onQuality(); openSettings(); });
+    if (hasFull) row('⛶', t('hud.fullscreen'), document.fullscreenElement ? t('set.on') : t('set.off'), () => { closeModal(); actions.onFullscreen(); });
+    row('🧪', t('hud.beta'), betaOn ? t('set.betaOn') : t('set.betaSub'), () => { closeModal(); actions.onBeta(); });
+  }
+
   return {
     setMoney(coins, rate, boosted) {
       coinsEl.textContent = fmt(coins);
@@ -240,11 +255,12 @@ export function createHud(root, actions) {
       seasonClock.textContent = clock;
       seasonFill.style.width = (progress * 100).toFixed(1) + '%';
     },
-    hideSound() { soundBtn.remove(); },
-    hideFullscreen() { fullBtn.remove(); },
-    onFullscreenKey() { if (fullBtn.isConnected) actions.onFullscreen(); },
+    hideSound() { hasSound = false; },
+    hideFullscreen() { hasFull = false; },
+    onFullscreenKey() { if (hasFull) actions.onFullscreen(); },
     setSound(on) {
-      soundBtn.textContent = on ? '🔊' : '🔇';
+      soundOn = on;
+      if (sheet.key === 'settings') openSettings();
     },
     // info: [{ type, cost, income, state: 'ok' | 'coins' | 'locked', unlock }]; extra: { instant, tickets }
     showBuild(slotId, info, extra = {}) {
@@ -433,7 +449,8 @@ export function createHud(root, actions) {
     },
     setBeta(on) {
       betaTag.hidden = !on;
-      betaBtn.classList.toggle('on', on);
+      betaOn = on;
+      setBtn.classList.toggle('on', on);
     },
     // Resource icon of the home planet (after a flight).
     setResource() {
