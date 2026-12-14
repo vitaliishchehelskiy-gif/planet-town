@@ -462,7 +462,10 @@ export function createHud(root, actions) {
         const half = b.offsetWidth / 2 + 6; // keep the label on screen
         const x = Math.min(Math.max(s.x, half), window.innerWidth - half);
         const y = Math.min(s.y + Math.max(12, s.r) + 8, window.innerHeight - b.offsetHeight - 8);
-        b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`;
+        // left/top, not transform: a CSS pulse (scale) on the label must not wipe out its position.
+        b.style.left = (x - b.offsetWidth / 2).toFixed(1) + "px";
+        b.style.top = y.toFixed(1) + "px";
+        b.style.transform = "";
         b.classList.toggle('sel', p === selected);
       });
     },
