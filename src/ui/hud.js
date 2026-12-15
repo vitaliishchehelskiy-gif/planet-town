@@ -300,11 +300,6 @@ export function createHud(root, actions) {
     const lng = section('🌐', t('set.secLang'));
     line(lng, t('set.lang'), seg([['ru', 'Русский'], ['en', 'English']], s.lang, (v) => actions.onSetting('lang', v)));
 
-    const beta = section('🧪', t('hud.beta'));
-    const bb = h('button', 'set-btn', t('set.betaBtn'));
-    bb.addEventListener('click', () => { closeModal(); actions.onBeta(); });
-    line(beta, t('hud.beta'), bb, betaOn ? t('set.betaOn') : t('set.betaSub'));
-
     const prog = section('💾', t('set.secProgress'));
     const reset = h('button', 'set-btn danger', t('set.reset'));
     reset.addEventListener('click', () => actions.onSetting('reset'));
