@@ -37,6 +37,7 @@ export function createControls(el, world, { onTap, canAutoRotate, onInteract, on
   const speed = () => INPUT.dragSpeed * world.zoom;
 
   el.addEventListener('pointerdown', (e) => {
+    if (isPaused()) return;
     try { el.setPointerCapture(e.pointerId); } catch { /* synthetic or already released pointer */ }
     if (e.isPrimary) { pointers.clear(); pinch = null; } // drop pointers whose 'up' was lost
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -154,6 +155,13 @@ export function createControls(el, world, { onTap, canAutoRotate, onInteract, on
     },
     focusOn(targetQuat) {
       focus = targetQuat.clone();
+      vx = vy = 0;
+    },
+    // The game was paused: forget fingers and keys that are down, their release may never arrive.
+    release() {
+      pointers.clear();
+      held.clear();
+      drag = pinch = null;
       vx = vy = 0;
     },
     zoomBy(f) {

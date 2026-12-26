@@ -6,6 +6,13 @@ export function createMockPlatform() {
   const resumeCbs = [];
   const audioCbs = [];
   let audioEnabled = true;
+  const emit = (cbs) => { for (const cb of cbs) cb(); };
+
+  // Outside YouTube the page's own visibility stands in for the SDK's pause and resume. This is the only place
+  // that uses it: Playables forbids it, and this adapter never runs there.
+  document.addEventListener('visibilitychange', () => emit(document.hidden ? pauseCbs : resumeCbs));
+  window.addEventListener('pagehide', () => emit(pauseCbs));
+  window.addEventListener('pageshow', () => { if (!document.hidden) emit(resumeCbs); });
 
   return {
     name: 'mock',
@@ -47,8 +54,8 @@ export function createMockPlatform() {
       if (this.demoAdUi && !/[?&]noads\b/.test(location.search)) await this.demoAdUi();
     },
     // Debug emulation hooks.
-    emulatePause() { for (const cb of pauseCbs) cb(); },
-    emulateResume() { for (const cb of resumeCbs) cb(); },
+    emulatePause() { emit(pauseCbs); },
+    emulateResume() { emit(resumeCbs); },
     emulateAudio(on) {
       audioEnabled = !!on;
       for (const cb of audioCbs) cb(audioEnabled);

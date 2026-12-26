@@ -1,6 +1,10 @@
 // YouTube Playables adapter over the `ytgame` SDK (loaded by index.html before the game).
 // Every call is guarded: a missing or throwing SDK feature must never break the game.
 
+import { after } from '../timers.js';
+
+const LOAD_RETRY_MS = [400, 1200];   // waits before the 2nd and 3rd attempt to read the cloud save
+
 function safe(fn, fallback) {
   try { return fn(); } catch (e) { console.warn('[ytgame]', e); return fallback; }
 }
@@ -17,9 +21,16 @@ export function createYoutubePlatform() {
       await yt.game.saveData(JSON.stringify(obj));
     },
     async loadData() {
-      const s = await yt.game.loadData();
+      // A temporary failure (API_UNAVAILABLE) must not cost the player their progress: try again, then give up.
+      let s;
+      for (let i = 0; ; i++) {
+        try { s = await yt.game.loadData(); break; } catch (e) {
+          if (i >= LOAD_RETRY_MS.length) throw e || new Error('loadData rejected'); // the SDK may reject with undefined
+          await new Promise((resolve) => after(LOAD_RETRY_MS[i], resolve));
+        }
+      }
       if (!s) return null;
-      try { return JSON.parse(s); } catch { return null; }
+      try { return JSON.parse(s); } catch { this.logWarning('cloud save is not valid JSON'); return null; }
     },
     logError(e) { console.error(e); safe(() => yt.health.logError()); },
     logWarning(msg) { console.warn(msg); safe(() => yt.health.logWarning()); },

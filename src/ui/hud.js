@@ -3,6 +3,7 @@
 import { BUILDINGS, BUILDING_ORDER } from '../balance/config.js';
 import { fmt, fmtRate } from './format.js';
 import { resIcon, t } from '../i18n.js';
+import { after } from '../platform/timers.js';
 
 const h = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -297,8 +298,10 @@ export function createHud(root, actions) {
       line(gfx, touch ? t('hud.fullscreen').replace(/\s*\(F\)$/, '') : t('hud.fullscreen'), fb); // no F key on a phone
     }
 
-    const lng = section('🌐', t('set.secLang'));
-    line(lng, t('set.lang'), seg([['ru', 'Русский'], ['en', 'English']], s.lang, (v) => actions.onSetting('lang', v)));
+    if (s.lang) { // null: the platform decides the language
+      const lng = section('🌐', t('set.secLang'));
+      line(lng, t('set.lang'), seg([['ru', 'Русский'], ['en', 'English']], s.lang, (v) => actions.onSetting('lang', v)));
+    }
 
     const prog = section('💾', t('set.secProgress'));
     const reset = h('button', 'set-btn danger', t('set.reset'));
@@ -331,10 +334,10 @@ export function createHud(root, actions) {
       flightTitle.textContent = title;
       flightLayer.classList.add('show');
       const FADE = 600;
-      setTimeout(() => {
+      after(FADE, () => {
         onCovered();
-        setTimeout(() => flightLayer.classList.remove('show'), Math.max(0, sec * 1000 - 2 * FADE));
-      }, FADE);
+        after(sec * 1000 - 2 * FADE, () => flightLayer.classList.remove('show'));
+      });
     },
     setSeason({ name, bonus, clock, progress }) {
       seasonName.textContent = name;
@@ -409,19 +412,19 @@ export function createHud(root, actions) {
       const b = h('div', 'banner');
       b.append(h('div', 'banner-title', title), h('div', 'banner-sub', sub));
       root.append(b);
-      setTimeout(() => b.remove(), 3000);
+      after(3000, () => b.remove());
     },
     toast(text) {
       const el = h('div', 'toast', text);
       toasts.append(el);
-      setTimeout(() => el.remove(), 2400);
+      after(2400, () => el.remove());
     },
     float(x, y, text, cls = '') {
       const f = h('div', 'float ' + cls, text);
       f.style.left = x + 'px';
       f.style.top = y + 'px';
       floats.append(f);
-      setTimeout(() => f.remove(), 1000);
+      after(1000, () => f.remove());
     },
     shake() {
       if (!refs) return;
@@ -698,6 +701,8 @@ export function createHud(root, actions) {
       questDot.textContent = n > 0 ? String(n) : '';
       questDot.hidden = !(n > 0);
     },
+    // Paused: no clicks, no keyboard focus.
+    setInert(on) { root.inert = on; },
     closeModal,
     // Esc closes the open window the way its non-ad button would. Returns false when nothing was open.
     escape() {

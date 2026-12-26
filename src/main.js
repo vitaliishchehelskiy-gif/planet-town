@@ -24,16 +24,24 @@ import { createDebug } from './ui/debug.js';
 import { createSfx } from './audio/sfx.js';
 import { createMusic } from './audio/music.js';
 import { createPlatform, createAds } from './platform/platform.js';
+import { after, pauseAnimations, pauseTimers } from './platform/timers.js';
 import { getLang, resIcon, setLang, setTheme, t } from './i18n.js';
 
 const canvas = document.getElementById('world');
 const platform = createPlatform();
 platform.init();
-// UI language from the platform before any text is built (Playables: SDK getLanguage only).
-// A language picked in the settings menu (kept apart from the save: it is needed before the save loads) wins.
+const inPlayables = platform.name === 'youtube';
+// Listen from the very start: a pause that arrives while the game is still loading is applied before the first frame.
+let platformPaused = false;
+let onPlatformPause = null;
+const hearPause = (on) => { platformPaused = on; if (onPlatformPause) onPlatformPause(on); else pauseTimers(on); };
+platform.onPause(() => hearPause(true));
+platform.onResume(() => hearPause(false));
+// UI language from the platform before any text is built. Playables: SDK getLanguage only, the choice is never
+// stored. On the web a language picked by the player wins (kept apart from the save: needed before it loads).
 const LANG_KEY = 'planet-town-lang';
 let langPick = null;
-try { langPick = localStorage.getItem(LANG_KEY); } catch { /* storage blocked */ }
+if (!inPlayables) try { langPick = localStorage.getItem(LANG_KEY); } catch { /* storage blocked */ }
 try { setLang(langPick || await platform.getLanguage()); } catch { setLang('en'); }
 document.documentElement.lang = getLang();
 canvas.setAttribute('aria-label', t('hud.planet'));
@@ -46,9 +54,8 @@ try {
   state = deserialize(await platform.loadData());
 } catch (e) {
   canSave = false;
-  platform.logWarning('load failed, saving disabled for this session: ' + e.message);
+  platform.logWarning('load failed, saving disabled for this session: ' + e?.message);
 }
-const inPlayables = platform.name === 'youtube';
 // First launch on the web: ask for the language (Playables must follow the SDK locale).
 if (!langPick && !inPlayables && !state.lastSeen) {
   const pick = await pickLanguage(getLang());
@@ -89,7 +96,8 @@ const galaxy = createGalaxy(world);
 const seasons = createSeasons(world, slots, currentPlanet(state));
 const life = createLife(world, slots, currentPlanet(state), seasons);
 const comet = createComet(world);
-const sfx = createSfx();
+const sfx = createSfx({ respectSilent: inPlayables });
+if (inPlayables) state.sound = true; // no mute button of our own there: YouTube's is the only master switch
 sfx.setEnabled(state.sound);
 sfx.setAllowed(platform.isAudioEnabled());
 sfx.setVolumes(state.opt.fx, state.opt.mus);
@@ -189,7 +197,7 @@ const hud = createHud(document.getElementById('hud'), {
   qualityName: () => t('quality.' + state.quality),
   onOpenMenu: () => { sfx.unlock(); select(-1); },
   getSettings: () => ({
-    ...state.opt, quality: state.quality, lang: getLang(),
+    ...state.opt, quality: state.quality, lang: inPlayables ? null : getLang(),
     canVibrate: typeof navigator.vibrate === 'function',
   }),
   onSetting: (key, v) => {
@@ -207,8 +215,7 @@ const hud = createHud(document.getElementById('hud'), {
     else if (key === 'fps') { o.fps = v; if (!v) hud.setFps(null); }
     else if (key === 'lang') {
       try { localStorage.setItem(LANG_KEY, v); } catch { /* storage blocked */ }
-      save();
-      location.reload(); // every text is built once: a fresh start in the new language
+      save().finally(() => location.reload()); // every text is built once: a fresh start in the new language
       return;
     } else if (key === 'reset') { askReset(); return; }
     save();
@@ -222,8 +229,7 @@ const hud = createHud(document.getElementById('hud'), {
 if (inPlayables || !document.fullscreenEnabled) hud.hideFullscreen();
 else window.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) hud.onFullscreenKey(); });
 hud.setSound(state.sound);
-// Playables: no overall mute button in the game; YouTube's own mute is the only master switch.
-if (inPlayables) { hud.hideSound(); sfx.setEnabled(true); }
+if (inPlayables) hud.hideSound();
 if ('demoAdUi' in platform) platform.demoAdUi = () => hud.demoAd();
 
 // Rewarded ads mute the game and pause the simulation while they play (TZ §8.1).
@@ -342,7 +348,7 @@ function afterUpgrade(i) {
   if (state.buildings[i].l >= ECONOMY.maxLevel) hud.toast(t('toast.maxLevel'));
   refreshPanel();
   save();
-  if (E.needsSpec(state.buildings[i])) setTimeout(() => openSpec(i), 450); // level 3 reached: pick a path
+  if (E.needsSpec(state.buildings[i])) after(450, () => openSpec(i)); // level 3 reached: pick a path
 }
 
 function doUpgrade(i) {
@@ -666,7 +672,7 @@ async function doFly() {
     galaxySelect(state.planet + 1);
     gxBusy = true;
     hud.galaxyCard(null);
-    setTimeout(() => galaxy.dive(state.planet + 1, warpToNext), 900);
+    after(900, () => galaxy.dive(state.planet + 1, warpToNext));
   });
 }
 
@@ -691,11 +697,11 @@ function warpToNext() {
     refreshPanel();
     save();
     hud.hint(t('hint.first'));
-    setTimeout(() => {
+    after(PLANET.flightSec * 1000 - 600, () => {
       flying = false;
       hud.banner(t('fly.arrived', { icon: def.icon, name: def.name }), t('fly.bonus', { mul: E.planetMultiplier(state) }));
       sfx.upgrade();
-    }, PLANET.flightSec * 1000 - 600);
+    });
   });
 }
 
@@ -809,7 +815,7 @@ function travel(p) {
     hud.setVisit(home ? null : { title: `${def.icon} ${def.name}${done ? '' : ' · ' + t('map.peekTag')}`, home: t('map.goHome') });
     hud.hint(home && E.builtCount(state) === 0 ? t('hint.first') : null);
     hud.setFly(false);
-    setTimeout(() => { flying = false; }, PLANET.flightSec * 1000 - 600);
+    after(PLANET.flightSec * 1000 - 600, () => { flying = false; });
   });
 }
 
@@ -865,7 +871,7 @@ function betaGo(p) {
     world.pivot.quaternion.copy(world.focusQuaternion(first >= 0 ? first : 11, new THREE.Quaternion()));
     hud.setVisit(null);
     refreshPanel();
-    setTimeout(() => { flying = false; }, PLANET.flightSec * 1000 - 600);
+    after(PLANET.flightSec * 1000 - 600, () => { flying = false; });
   });
 }
 
@@ -1119,11 +1125,11 @@ function startEvent() {
   } else if (kind === 'meteors') {
     hud.toast(t('ev.meteors'));
     for (let i = 0; i < EVENTS.meteors; i++) {
-      setTimeout(() => {
+      after(i * 700, () => {
         const x0 = W * rand(0.15, 1.05);
         hud.flyer({ icon: '☄️', cls: 'small', x0, y0: -40, x1: x0 - W * 0.35, y1: H + 40, sec: EVENTS.meteorSec * rand(0.55, 0.8),
           onTap: (x, y) => catchFlyer(x, y, eventReward(EVENTS.meteorRewardSec, 5)) });
-      }, i * 700);
+      });
     }
     sfx.comet();
   } else {
@@ -1249,7 +1255,8 @@ function checkRetention() {
   }
 }
 
-// Settings → reset progress: asked once more, then a fresh game is saved (the player's settings kept) and the page reloads.
+// Settings → reset progress: asked once more, then a fresh game is saved (the player's settings kept) and the
+// first planet is built anew under the warp screen. No page reload: it could cut the save off.
 function askReset() {
   hud.modal({
     icon: '⚠️', title: t('reset.title'), text: t('reset.text'),
@@ -1260,30 +1267,54 @@ function askReset() {
   });
 }
 function doReset() {
-  resetting = true;
-  const fresh = createState();
-  fresh.sound = state.sound;
-  fresh.quality = state.quality;
-  fresh.opt = state.opt;
-  Promise.resolve(platform.saveData(serialize(fresh, platform.now())))
-    .catch((e) => platform.logWarning('reset save failed: ' + e.message))
-    .finally(() => location.reload());
+  if (flying) return;
+  flying = true;
+  select(-1);
+  const def = PLANETS[0];
+  hud.flight(`${def.icon} ${def.name}`, PLANET.flightSec, () => {
+    leaveGalaxy();
+    resetLive();
+    Object.assign(live, { ev: EVENTS.firstSec, dis: DISASTER.firstSec, resT: RESIDENTS.firstSec });
+    const { sound, quality, opt } = state;
+    state = Object.assign(createState(), { sound, quality, opt });
+    visiting = -1;
+    visitTown = null;
+    completeShown = pendingComplete = false;
+    notified.clear();
+    questsPrimed = false;
+    applyTheme();
+    hud.setResource();
+    hud.setVisit(null);
+    hud.setFly(false);
+    world.setSkin(skinOf(state.skin).mats);
+    for (let i = 0; i < slots.length; i++) world.syncBuilding(i, null, false);
+    world.buildLand(def);
+    sky.setPlanet(def);
+    seasons.setPlanet(def);
+    life.setPlanet(def);
+    world.setRing(-1, false);
+    world.pivot.quaternion.copy(world.focusQuaternion(11, new THREE.Quaternion()));
+    refreshPanel();
+    save();
+    hud.hint(t('hint.first'));
+    after(PLANET.flightSec * 1000 - 600, () => { flying = false; });
+  });
 }
-// Settings → show FPS: a small readout, refreshed twice a second.
-setInterval(() => { if (state.opt.fps) hud.setFps(`${Math.round(fps.ema)} FPS`); }, 500);
 
 // ---------- persistence & lifecycle ----------
 let resetting = false;
-function save() {
+// Resolves once the save is written (or has failed: the next autosave tries again).
+async function save() {
   if (resetting || !canSave || beta.on) return;
   const now = platform.now();
   state.lastSeen = now;
-  Promise.resolve(platform.saveData(serialize(state, now))).catch((e) => platform.logWarning('save failed: ' + e.message));
+  await Promise.resolve(platform.saveData(serialize(state, now))).catch((e) => platform.logWarning('save failed: ' + e?.message)); // the SDK may reject with undefined
 }
 
-// Pause sources: the platform (SDK onPause/onResume, or page visibility outside Playables) and a lost WebGL context.
-// Playables: while paused nothing runs — no loop, no rendering, no sound, no input — until onResume.
+// Pause sources: the platform (SDK onPause/onResume) and a lost WebGL context. While paused nothing runs — no loop,
+// no timers, no animations, no rendering, no sound, no input — until the platform resumes the game.
 let hiddenAt = 0;
+let pausedByAd = false;   // the pause belongs to an ad: coming back is not a return after an absence
 const pauseBy = { platform: false, gl: false };
 function setPaused(source, on) {
   pauseBy[source] = on;
@@ -1292,23 +1323,24 @@ function setPaused(source, on) {
   paused = p;
   sfx.setPaused(p);
   document.body.classList.toggle('paused', p);
+  hud.setInert(p);
+  world.freeze(p);
+  pauseTimers(p);
+  pauseAnimations(p);
   if (p) {
+    controls.release();
+    if (firstFrame) return;   // paused while loading: nothing to save, the last visit's time must survive
     hiddenAt = platform.now();
+    pausedByAd = adPlaying;
     save();
   } else {
-    if (hiddenAt) checkReturn((platform.now() - hiddenAt) / 1000);
+    if (hiddenAt && !pausedByAd) checkReturn((platform.now() - hiddenAt) / 1000);
     hiddenAt = 0;
     startLoop();
   }
 }
 
-// Playables forbids the Page Visibility API: inside YouTube only the SDK's onPause/onResume drive pausing.
-if (!inPlayables) {
-  document.addEventListener('visibilitychange', () => setPaused('platform', document.hidden));
-  window.addEventListener('pagehide', save);
-}
-platform.onPause(() => setPaused('platform', true));
-platform.onResume(() => setPaused('platform', false));
+onPlatformPause = (on) => setPaused('platform', on);
 platform.onAudioChange((on) => sfx.setAllowed(on));
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setPaused('gl', true); });
 canvas.addEventListener('webglcontextrestored', () => setPaused('gl', false));
@@ -1404,6 +1436,7 @@ function frame(now) {
     checkRetention();
     if (!beta.on) tryDaily();
     if (hud.sheetKey.startsWith('emp')) hud.showEmpire(empireData());
+    if (state.opt.fps) hud.setFps(`${Math.round(fps.ema)} FPS`);
   }
 
   saveTimer += dt;
@@ -1432,6 +1465,8 @@ function frame(now) {
 }
 
 if (E.builtCount(state) === 0) hud.hint(t('hint.first'));
+if (!canSave) hud.toast(t('toast.noSave'));
+if (platformPaused) setPaused('platform', true);
 startLoop();
 
 // ---------- debug (DEBUG_MODE only: never in the published build) ----------

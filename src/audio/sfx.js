@@ -1,5 +1,6 @@
 // Procedural sound effects (WebAudio). The context starts on the first user gesture.
-export function createSfx() {
+// respectSilent: leave the iPhone's ring/silent switch in charge (Playables: the system mute must be respected).
+export function createSfx({ respectSilent = false } = {}) {
   let ctx = null;
   let master = null;
   let enabled = true;   // player setting
@@ -59,6 +60,7 @@ export function createSfx() {
   // plays, so a looping silent clip keeps the session open.
   let keepAlive = null;
   function playbackSession() {
+    if (respectSilent) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
     if (keepAlive || !/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return;
     const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
@@ -80,8 +82,7 @@ export function createSfx() {
   // Browsers (iOS above all) only let audio start inside a real gesture: pointerup / touchend / click / key,
   // not pointerdown. Listen on the whole page so any first tap anywhere turns the sound on.
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
-  // Back from another app / tab: iOS leaves the context "interrupted".
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && live()) ctx.resume().catch(() => {}); });
+  // Back from another app / tab iOS leaves the context "interrupted": setPaused(false) or the next tap resumes it.
 
   return {
     unlock,

@@ -465,7 +465,16 @@ export function createWorld(canvas, slots, planetDef, opts = {}) {
   let zoom = 1;
   let width = 1;
   let height = 1;
+  // While the game is paused nothing may be drawn, and a new buffer size would blank the canvas: resize on resume.
+  let frozen = false;
+  let resizeDue = false;
+  function freeze(on) {
+    frozen = on;
+    if (!on && resizeDue) resize();
+  }
   function resize() {
+    if (frozen) { resizeDue = true; return; }
+    resizeDue = false;
     width = canvas.clientWidth || window.innerWidth;
     height = canvas.clientHeight || window.innerHeight;
     renderer.setSize(width, height, false);
@@ -564,7 +573,7 @@ export function createWorld(canvas, slots, planetDef, opts = {}) {
     buildLand,
     get landId() { return landId; },
     updateCamera,       // back to the planet view (the galaxy view moves the camera itself)
-    syncBuilding, setRing, burstCoins, burstAt, slotScreen, focusQuaternion, render, resize, setQuality, setSkin, buildingTop,
+    syncBuilding, setRing, burstCoins, burstAt, slotScreen, focusQuaternion, render, resize, freeze, setQuality, setSkin, buildingTop,
     get zoom() { return zoom; },
     setZoom(z) { zoom = THREE.MathUtils.clamp(z, ZOOM_MIN, ZOOM_MAX); updateCamera(); },
     get ringSlot() { return ringSlot; },
