@@ -1,0 +1,7 @@
+{
+  "platforms": {},
+  "advertisement": {
+    "interstitial": { "placements": [{ "id": "planet_flight" }, { "id": "quest_claimed" }] },
+    "rewarded": { "placements": [{ "id": "chest" }, { "id": "flare" }, { "id": "instant" }, { "id": "return" }, { "id": "daily" }] }
+  }
+}

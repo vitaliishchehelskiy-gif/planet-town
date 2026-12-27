@@ -31,17 +31,19 @@ const canvas = document.getElementById('world');
 const platform = createPlatform();
 platform.init();
 const inPlayables = platform.name === 'youtube';
+const inPlaygama = platform.name === 'playgama';
+const hosted = inPlayables || inPlaygama;   // the platform decides the language, the save goes only through its SDK
 // Listen from the very start: a pause that arrives while the game is still loading is applied before the first frame.
 let platformPaused = false;
 let onPlatformPause = null;
 const hearPause = (on) => { platformPaused = on; if (onPlatformPause) onPlatformPause(on); else pauseTimers(on); };
 platform.onPause(() => hearPause(true));
 platform.onResume(() => hearPause(false));
-// UI language from the platform before any text is built. Playables: SDK getLanguage only, the choice is never
+// UI language from the platform before any text is built. On a platform: its SDK only, the choice is never
 // stored. On the web a language picked by the player wins (kept apart from the save: needed before it loads).
 const LANG_KEY = 'planet-town-lang';
 let langPick = null;
-if (!inPlayables) try { langPick = localStorage.getItem(LANG_KEY); } catch { /* storage blocked */ }
+if (!hosted) try { langPick = localStorage.getItem(LANG_KEY); } catch { /* storage blocked */ }
 try { setLang(langPick || await platform.getLanguage()); } catch { setLang('en'); }
 document.documentElement.lang = getLang();
 canvas.setAttribute('aria-label', t('hud.planet'));
@@ -56,8 +58,8 @@ try {
   canSave = false;
   platform.logWarning('load failed, saving disabled for this session: ' + e?.message);
 }
-// First launch on the web: ask for the language (Playables must follow the SDK locale).
-if (!langPick && !inPlayables && !state.lastSeen) {
+// First launch on the web: ask for the language (platforms: the SDK locale is followed).
+if (!langPick && !hosted && !state.lastSeen) {
   const pick = await pickLanguage(getLang());
   setLang(pick);
   try { localStorage.setItem(LANG_KEY, pick); } catch { /* storage blocked */ }
@@ -197,7 +199,7 @@ const hud = createHud(document.getElementById('hud'), {
   qualityName: () => t('quality.' + state.quality),
   onOpenMenu: () => { sfx.unlock(); select(-1); },
   getSettings: () => ({
-    ...state.opt, quality: state.quality, lang: inPlayables ? null : getLang(),
+    ...state.opt, quality: state.quality, lang: hosted ? null : getLang(),
     canVibrate: typeof navigator.vibrate === 'function',
   }),
   onSetting: (key, v) => {
@@ -225,8 +227,8 @@ const hud = createHud(document.getElementById('hud'), {
     (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {});
   },
 });
-// Playables runs inside YouTube's own player: no fullscreen button of ours there.
-if (inPlayables || !document.fullscreenEnabled) hud.hideFullscreen();
+// Platforms have a fullscreen button of their own.
+if (hosted || !document.fullscreenEnabled) hud.hideFullscreen();
 else window.addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) hud.onFullscreenKey(); });
 hud.setSound(state.sound);
 if (inPlayables) hud.hideSound();
@@ -241,7 +243,7 @@ const ads = createAds(platform, {
 const controls = createControls(canvas, world, {
   onTap,
   onInteract: () => sfx.unlock(),
-  onEscape: () => { if (hud.escape()) return; if (galaxy.active) closeGalaxy(); else if (visiting >= 0) travel(state.planet); else select(-1); },
+  onEscape: inPlaygama ? null : () => { if (hud.escape()) return; if (galaxy.active) closeGalaxy(); else if (visiting >= 0) travel(state.planet); else select(-1); },
   isPaused: () => paused,
   onRotate: (ax, ay) => galaxy.active && galaxy.rotate(ax, ay),
   canAutoRotate: () => (galaxy.active ? gxSel < 0 : selected < 0 && (visiting >= 0 || E.builtCount(state) > 0)),
@@ -412,9 +414,14 @@ function catchComet() {
   openChest(Math.round(chestReward(E.totalIncome(state, slots)) * E.fx(state, 'comet')));
 }
 
+// Offers that need a rewarded ad are hidden where the platform has none.
+const hasRewarded = () => platform.rewardedSupported?.() !== false;
+const adOffer = (key) => hasRewarded() && adReady(state, key);
+const flareMode = () => { const m = flareOffer(state); return m === 'ready' && !hasRewarded() ? 'hidden' : m; };
+
 function openChest(reward) {
   const buttons = [];
-  if (adReady(state, 'chest')) {
+  if (adOffer('chest')) {
     buttons.push({
       label: t('ad.offer', { mul: ADS.chestMul, amount: fmt(reward * ADS.chestMul) }), kind: 'ad',
       onClick: async () => {
@@ -429,11 +436,14 @@ function openChest(reward) {
 }
 
 async function useFlare() {
-  if (flareOffer(state) !== 'ready' || ads.busy) return;
+  if (flareMode() !== 'ready' || ads.busy) return;
   const r = await ads.rewarded('flare');
   if (r === 'ok') {
     startFlare(state, ADS.flareSec);
     hud.banner(t('flare.title'), t('flare.sub', { mul: ADS.flareMul, time: fmtAway(ADS.flareSec) }));
+  } else if (inPlaygama) { // Playgama 2.2.5: nothing is given for an ad that was not watched to the end
+    hud.toast(t('ad.tryLater'));
+    return;
   } else {
     startFlare(state, ADS.flareFallbackSec);
     hud.toast(t('flare.fail', { time: fmtAway(ADS.flareFallbackSec) }));
@@ -444,7 +454,7 @@ async function useFlare() {
 
 async function useInstant() {
   const i = selected;
-  if (i < 0 || !adReady(state, 'instant') || ads.busy) return;
+  if (i < 0 || !adOffer('instant') || ads.busy) return;
   if (E.needsSpec(state.buildings[i])) { openSpec(i); return; }
   const r = await ads.rewarded('instant');
   if (r !== 'ok') { hud.toast(t('ad.tryLater')); return; }
@@ -475,7 +485,7 @@ function checkReturn(awaySec) {
   state.boostMul = mul;
   if (!(amount > 0)) return;
   const buttons = [];
-  if (adReady(state, 'return')) {
+  if (adOffer('return')) {
     buttons.push({
       label: t('ad.offer', { mul: ADS.returnMul, amount: fmt(amount * ADS.returnMul) }), kind: 'ad',
       onClick: async () => {
@@ -493,7 +503,7 @@ function checkReturn(awaySec) {
 function refreshPanel() {
   if (selected < 0) { hud.hidePanel(); return; }
   const b = state.buildings[selected];
-  const instant = adReady(state, 'instant');
+  const instant = adOffer('instant');
   if (!b) {
     const free = state.tickets > 0;
     hud.showBuild(selected, BUILDING_ORDER.map((type) => ({
@@ -578,10 +588,12 @@ function openAchievements() {
   hud.showAchievements(ACHIEVEMENTS.map((a) => ({ icon: a.icon, name: a.name, desc: a.desc, got: state.ach.includes(a.id) })));
 }
 
+let questBreak = false;   // a claimed quest ends a stretch of play: an interstitial once its window is closed
 function doClaimQuest(id) {
   const reward = claimQuest(state, id, retentionCtx());
   if (!reward) return;
   notified.delete(id);
+  questBreak = inPlaygama;
   if (reward.ticket) {
     hud.toast(t('toast.ticketQuest'));
     sfx.chest();
@@ -607,7 +619,7 @@ function tryDaily() {
     checkRetention();
   };
   const buttons = [];
-  if (adReady(state, 'daily')) {
+  if (adOffer('daily')) {
     buttons.push({
       label: t('ad.offer', { mul: DAILY.adMul, amount: fmt(r.coins * DAILY.adMul) }), kind: 'ad',
       onClick: async () => {
@@ -663,7 +675,7 @@ async function doFly() {
   if (flying || visiting >= 0 || !next || !canFly(state)) return;
   flying = true;
   select(-1);
-  await ads.interstitial();
+  await ads.interstitial('planet_flight');
   // The galaxy opens (or is already open), the next planet is picked out, the camera dives at it, then the warp.
   if (!galaxy.active) openPlanets(true);
   gxBusy = true;
@@ -790,12 +802,13 @@ function leaveGalaxy() {
 
 // Flight between the home planet and another one: a completed planet shows its town, a locked one only its
 // empty land. The land and the town are rebuilt under the warp screen.
-function travel(p) {
+async function travel(p) {
   const home = p === state.planet;
   const done = state.done.find((d) => d.p === p);
   if (flying || p === (visiting >= 0 ? visiting : state.planet)) return;
   flying = true;
   select(-1);
+  if (inPlaygama) await ads.interstitial('planet_flight');
   const def = PLANETS[p];
   hud.flight(t('fly.flight', { name: def.name }), PLANET.flightSec, () => {
     leaveGalaxy();
@@ -1426,7 +1439,7 @@ function frame(now) {
   if (panelTimer > 0.25) {
     panelTimer = 0;
     refreshPanel();
-    hud.setFlare(flareOffer(state), state.boostLeft);
+    hud.setFlare(flareMode(), state.boostLeft);
     hud.setExtra(extraLine());
   }
 
@@ -1434,6 +1447,7 @@ function frame(now) {
   if (retentionTimer > 0.5) {
     retentionTimer = 0;
     checkRetention();
+    if (questBreak && !hud.modalOpen && !flying) { questBreak = false; ads.interstitial('quest_claimed'); }
     if (!beta.on) tryDaily();
     if (hud.sheetKey.startsWith('emp')) hud.showEmpire(empireData());
     if (state.opt.fps) hud.setFps(`${Math.round(fps.ema)} FPS`);

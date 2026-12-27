@@ -1,5 +1,6 @@
 // Platform interface and adapter selection. The game talks only to this interface.
 import { createMockPlatform } from './adapters/mock.js';
+import { createPlaygamaPlatform } from './adapters/playgama.js';
 import { createYoutubePlatform } from './adapters/youtube.js';
 
 export const PLATFORM_METHODS = Object.freeze([
@@ -14,10 +15,12 @@ export const PLATFORM_METHODS = Object.freeze([
 const ADAPTERS = {
   mock: createMockPlatform,
   youtube: createYoutubePlatform,
+  playgama: createPlaygamaPlatform,
 };
 
-// YouTube when running inside Playables, otherwise the local mock.
+// Playgama in its own archive (only that one ships the Bridge SDK), YouTube inside Playables, otherwise the local mock.
 export function detectPlatform() {
+  if (window.bridge?.EVENT_NAME) return 'playgama';
   return window.ytgame && window.ytgame.IN_PLAYABLES_ENV ? 'youtube' : 'mock';
 }
 
@@ -52,12 +55,12 @@ export function createAds(platform, { onStart, onEnd }) {
       }
     },
     // Interstitial (TZ §8.3: only at natural pauses, e.g. the flight to a new planet). Never blocks the game.
-    async interstitial() {
+    async interstitial(id) {
       if (busy) return;
       busy = true;
       onStart();
       try {
-        await platform.requestInterstitialAd();
+        await platform.requestInterstitialAd(id);
       } catch (e) {
         platform.logWarning('interstitial ad error: ' + (e && e.message));
       } finally {

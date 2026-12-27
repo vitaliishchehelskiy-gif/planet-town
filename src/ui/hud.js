@@ -117,7 +117,7 @@ export function createHud(root, actions) {
   const gxBack = h('button', 'gx-back', t('gx.back'));
   gxBack.addEventListener('click', () => actions.onGalaxyBack());
   const gxHead = h('div', 'gx-head');
-  gxHead.append(h('div', 'gx-title', t('gx.title')), h('div', 'gx-hint', t('gx.drag')));
+  gxHead.append(h('div', 'gx-title', t('gx.title')), h('div', 'gx-hint', t(matchMedia('(hover: none) and (pointer: coarse)').matches ? 'gx.dragTouch' : 'gx.drag')));
   gxTop.append(gxBack, gxHead);
   const gxLabels = h('div', 'gx-labels');
   const gxCard = h('div', 'gx-card hidden');
