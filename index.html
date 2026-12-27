@@ -24,7 +24,7 @@
     #hud button { pointer-events: auto; font-family: inherit; color: inherit; cursor: pointer; border: 0; }
     .card { position: absolute; background: var(--card); border-radius: 18px; box-shadow: 0 4px 14px rgba(60, 50, 110, 0.18); }
 
-    .money { left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 10px; }
+    .money { max-width: calc(100% - 240px); left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 10px; }
     .coin-ico { font-size: 30px; }
     .coins { font-size: 26px; font-weight: 700; line-height: 1; }
     .rate { font-size: 14px; color: #2f9e44; font-weight: 600; }
@@ -200,7 +200,7 @@
     .gx-label.locked { opacity: 0.6; }
     .gx-label.next { border-color: #ffd43b !important; box-shadow: 0 0 14px rgba(255, 212, 59, 0.6); animation: gxpulse 1.6s ease-in-out infinite; }
     @keyframes gxpulse { 50% { scale: 1.07; box-shadow: 0 0 22px rgba(255, 212, 59, 0.9); } } /* scale, not transform: transform holds the label position */
-    .gx-label.here .gx-name::before { content: '📍 '; }
+    .gx-label.here .gx-name::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: #ff6b7a; border: 2px solid #fff; vertical-align: 1px; }
     .gx-label.sel { background: rgba(112, 72, 232, 0.85) !important; border-color: #fff !important; }
     .gx-card { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100% - 24px)); box-sizing: border-box;
       background: rgba(20, 16, 52, 0.88); color: #fff; border-radius: 22px; padding: 14px 16px 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); border: 1px solid rgba(170, 160, 255, 0.35);
@@ -242,7 +242,8 @@
     }
 
     /* ---------- stage 6: empire, residents, events, disasters ---------- */
-    .res-line { font-size: 12px; font-weight: 700; color: #6c5ce7; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+    .res-line { font-size: 12px; font-weight: 700; color: #6c5ce7; line-height: 17px; max-height: 34px; overflow: hidden; }
+    .res-line span:not(.ic) { display: inline-block; margin-right: 8px; white-space: nowrap; }
     .res-line:empty { display: none; }
     .tabs { display: flex; gap: 6px; margin: 4px 0 2px; }
     .tabs .tab { flex: 1 1 auto; min-width: 0; } /* width follows the label: long words are not cut */
@@ -548,6 +549,30 @@
     .fps-badge[hidden] { display: none; }
     @media (max-width: 380px) { .seg button { padding: 0 8px; font-size: 13px; } .set-label { font-size: 15px; } }
 
+    /* Phones held upright: the disaster card goes under both top cards, the side buttons under it. */
+    @media (max-width: 600px) and (orientation: portrait) {
+      .season { max-width: 165px; box-sizing: border-box; }
+      .money { max-width: calc(100% - 193px); box-sizing: border-box; }
+      .dis-card { top: calc(110px + env(safe-area-inset-top)); width: max-content; box-sizing: border-box; white-space: normal; line-height: 1.2; }
+      .dis-stop { flex: none; white-space: nowrap; }
+      .side { top: calc(186px + env(safe-area-inset-top)); }
+      .banner { top: max(30%, calc(265px + env(safe-area-inset-top))); }
+      .gx-back { white-space: nowrap; }
+    }
+
+    /* Low windows: a tall panel scrolls under its own head; big announcements stay clear of the top cards. */
+    @media (max-height: 500px) {
+      .panel { max-height: calc(100% - 20px); overflow-y: auto; scrollbar-width: none; }
+      .panel-head { position: sticky; top: -12px; z-index: 1; margin: -12px -12px 8px; padding: 8px 12px; background: var(--card); }
+      .banner { top: 62%; }
+    }
+
+    /* Icons (ui/icons.js): as big as the text they stand in. */
+    .ic { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.27em; fill: none; stroke: #3a2f63; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; pointer-events: none; }
+    .ic.photo { background: url("assets/buildings.webp") no-repeat; }
+    .pips .ic { width: 1.1em; height: 1.1em; }
+    .bcard .ico .ic { width: 1.5em; height: 1.5em; }
+
     @media (max-width: 380px) { .round { width: 46px; height: 46px; } .coins { font-size: 23px; } }
     @media (orientation: landscape) and (max-height: 500px) { .round { width: 42px; height: 42px; } }
   </style>
@@ -571,7 +596,7 @@
       if (window.ytgame && window.ytgame.IN_PLAYABLES_ENV) { start('src/main.js'); return; }
       let v = 'dev';
       try { v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim() || v; } catch {}
-      const files = ['src/audio/music.js', 'src/audio/sfx.js', 'src/balance/config.js', 'src/i18n.js', 'src/input/controls.js', 'src/main.js', 'src/platform/adapters/mock.js', 'src/platform/adapters/playgama.js', 'src/platform/adapters/youtube.js', 'src/platform/platform.js', 'src/platform/timers.js', 'src/render/bloom.js', 'src/render/comet.js', 'src/render/galaxy.js', 'src/render/kit.js', 'src/render/life.js', 'src/render/models.js', 'src/render/seasons.js', 'src/render/sky.js', 'src/render/surface.js', 'src/render/terrain.js', 'src/render/water.js', 'src/render/world.js', 'src/sim/achievements.js', 'src/sim/cycle.js', 'src/sim/daily.js', 'src/sim/economy.js', 'src/sim/planets.js', 'src/sim/quests.js', 'src/sim/residents.js', 'src/sim/rewards.js', 'src/sim/slots.js', 'src/sim/state.js', 'src/ui/debug.js', 'src/ui/format.js', 'src/ui/hud.js', 'src/vendor/three.module.min.js'];
+      const files = ['src/audio/music.js', 'src/audio/sfx.js', 'src/balance/config.js', 'src/i18n.js', 'src/input/controls.js', 'src/main.js', 'src/platform/adapters/mock.js', 'src/platform/adapters/playgama.js', 'src/platform/adapters/youtube.js', 'src/platform/platform.js', 'src/platform/timers.js', 'src/render/bloom.js', 'src/render/comet.js', 'src/render/galaxy.js', 'src/render/kit.js', 'src/render/life.js', 'src/render/models.js', 'src/render/seasons.js', 'src/render/sky.js', 'src/render/surface.js', 'src/render/terrain.js', 'src/render/water.js', 'src/render/world.js', 'src/sim/achievements.js', 'src/sim/cycle.js', 'src/sim/daily.js', 'src/sim/economy.js', 'src/sim/planets.js', 'src/sim/quests.js', 'src/sim/residents.js', 'src/sim/rewards.js', 'src/sim/slots.js', 'src/sim/state.js', 'src/ui/debug.js', 'src/ui/format.js', 'src/ui/hud.js', 'src/ui/icons.js', 'src/vendor/three.module.min.js'];
       const map = document.createElement('script');
       map.type = 'importmap';
       map.textContent = JSON.stringify({ imports: Object.fromEntries(files.map((f) => ['./' + f, './' + f + '?v=' + v])) });

@@ -50,7 +50,7 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     z.writestr('index.html', html)
     for name in ('playgama-bridge.js', 'playgama-bridge-config.json', 'playgama-bridge-LICENSE.txt'):
         z.write(ROOT / 'playgama' / name, name)
-    for name in src + sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'assets').iterdir()):
+    for name in src + sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'assets').rglob('*') if p.is_file()):
         assert re.fullmatch(r'[A-Za-z0-9_./-]+', name), name
         z.write(ROOT / name, name)
 print(out, out.stat().st_size, 'bytes')

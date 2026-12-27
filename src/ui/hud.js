@@ -3,12 +3,13 @@
 import { BUILDINGS, BUILDING_ORDER } from '../balance/config.js';
 import { fmt, fmtRate } from './format.js';
 import { resIcon, t } from '../i18n.js';
+import { setText } from './icons.js';
 import { after } from '../platform/timers.js';
 
 const h = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
+  if (text != null) setText(e, text);
   return e;
 };
 
@@ -30,7 +31,7 @@ export function createHud(root, actions) {
 
   // Solar flare (rewarded): under the coins.
   const flare = h('button', 'flare hidden');
-  const flareIco = h('span', 'flare-ico', '☀️');
+  const flareIco = h('span', 'flare-ico', ':sun:');
   const flareText = h('span', 'flare-text');
   flare.append(flareIco, flareText);
   flare.addEventListener('click', () => actions.onFlare());
@@ -56,7 +57,7 @@ export function createHud(root, actions) {
   btn('+', t('hud.zoomIn'), () => actions.onZoom(0.85)).classList.add('zoom-btn');
   btn('−', t('hud.zoomOut'), () => actions.onZoom(1 / 0.85)).classList.add('zoom-btn', 'gap-after');
   // Flight to the next planet: shown once the current planet is complete.
-  const flyBtn = btn('🚀', t('hud.fly'), () => actions.onFly());
+  const flyBtn = btn(':rocket:', t('hud.fly'), () => actions.onFly());
   flyBtn.classList.add('fly');
   flyBtn.hidden = true;
 
@@ -79,11 +80,11 @@ export function createHud(root, actions) {
     dock.append(b);
     return b;
   };
-  const questTab = tab('📜', t('dock.quests'), () => actions.onQuests());
-  tab('🏆', t('dock.ach'), () => actions.onAchievements());
-  tab('🏛️', t('dock.emp'), () => actions.onEmpire());
-  tab('🌌', t('dock.map'), () => actions.onPlanets());
-  const setBtn = tab('⚙️', t('dock.set'), () => openSettings()); // glows while the beta test is on
+  const questTab = tab(':scroll:', t('dock.quests'), () => actions.onQuests());
+  tab(':trophy:', t('dock.ach'), () => actions.onAchievements());
+  tab(':museum:', t('dock.emp'), () => actions.onEmpire());
+  tab(':galaxy:', t('dock.map'), () => actions.onPlanets());
+  const setBtn = tab(':gear:', t('dock.set'), () => openSettings()); // glows while the beta test is on
   const questDot = h('span', 'dot');
   questDot.hidden = true;
   questTab.append(questDot);
@@ -101,7 +102,7 @@ export function createHud(root, actions) {
 
   // Flight screen: covers the planet while the next one is built.
   const flightLayer = h('div', 'flight');
-  const flightIco = h('div', 'flight-ico', '🚀');
+  const flightIco = h('div', 'flight-ico', ':rocket:');
   const flightTitle = h('div', 'flight-title');
   flightLayer.append(flightIco, flightTitle);
 
@@ -192,7 +193,7 @@ export function createHud(root, actions) {
   }
 
   function closeButton() {
-    const b = h('button', 'close', '✕');
+    const b = h('button', 'close', ':close:');
     b.setAttribute('aria-label', t('hud.close'));
     b.addEventListener('click', () => actions.onClose());
     return b;
@@ -222,7 +223,7 @@ export function createHud(root, actions) {
     const box = h('div', 'modal sheet');
     if (same) box.style.animation = 'none';
     const head = h('div', 'sheet-head');
-    const close = h('button', 'close', '✕');
+    const close = h('button', 'close', ':close:');
     close.setAttribute('aria-label', t('hud.close'));
     close.addEventListener('click', closeModal);
     head.append(h('div', 'modal-title', title), close);
@@ -275,18 +276,18 @@ export function createHud(root, actions) {
       const out = h('span', 'slider-val', r.value + '%');
       const paint = () => r.style.setProperty('--p', r.value + '%');
       paint();
-      r.addEventListener('input', () => { out.textContent = r.value + '%'; paint(); onInput(r.value / 100); });
+      r.addEventListener('input', () => { setText(out, r.value + '%'); paint(); onInput(r.value / 100); });
       wrap.append(r, out);
       return wrap;
     };
 
-    const snd = section('🔊', t('set.secSound'));
+    const snd = section(':sound:', t('set.secSound'));
     if (hasSound) line(snd, t('hud.sound'), toggle(soundOn, (v) => set('sound', v)));
     line(snd, t('set.fx'), slider(s.fx, !soundOn, (v) => actions.onSetting('fx', v)));
     line(snd, t('set.music'), slider(s.mus, !soundOn, (v) => actions.onSetting('mus', v)));
     line(snd, t('set.vibro'), toggle(s.vibro, (v) => set('vibro', v)), s.canVibrate ? null : t('set.vibroNo'));
 
-    const gfx = section('🎨', t('set.secGfx'));
+    const gfx = section(':palette:', t('set.secGfx'));
     line(gfx, t('hud.quality'), seg([['low', t('quality.low')], ['medium', t('quality.medium')], ['high', t('quality.high')]], s.quality, (v) => set('quality', v)));
     line(gfx, t('set.autoQ'), toggle(s.autoQ, (v) => set('autoQ', v)), t('set.autoQSub'));
     line(gfx, t('set.shadows'), toggle(s.shadows, (v) => set('shadows', v)));
@@ -299,11 +300,11 @@ export function createHud(root, actions) {
     }
 
     if (s.lang) { // null: the platform decides the language
-      const lng = section('🌐', t('set.secLang'));
+      const lng = section(':globe:', t('set.secLang'));
       line(lng, t('set.lang'), seg([['ru', 'Русский'], ['en', 'English']], s.lang, (v) => actions.onSetting('lang', v)));
     }
 
-    const prog = section('💾', t('set.secProgress'));
+    const prog = section(':disk:', t('set.secProgress'));
     const reset = h('button', 'set-btn danger', t('set.reset'));
     reset.addEventListener('click', () => actions.onSetting('reset'));
     line(prog, t('set.resetLabel'), reset, t('set.resetSub'));
@@ -314,14 +315,14 @@ export function createHud(root, actions) {
 
   return {
     setMoney(coins, rate, boosted) {
-      coinsEl.textContent = fmt(coins);
-      rateEl.textContent = '+' + fmtRate(rate) + t('perSec') + (boosted ? '  ☀️×2' : '');
+      setText(coinsEl, fmt(coins));
+      setText(rateEl, '+' + fmtRate(rate) + t('perSec') + (boosted ? '  :sun:×2' : ''));
       rateEl.classList.toggle('boosted', !!boosted);
     },
     // mode: 'hidden' | 'ready' | 'active'
     setFlare(mode, left = 0) {
       flare.className = 'flare ' + mode;
-      flareText.textContent = mode === 'active' ? `×2 · ${mmss(left)}` : t('flare.btn');
+      setText(flareText, mode === 'active' ? `×2 · ${mmss(left)}` : t('flare.btn'));
       flare.disabled = mode !== 'ready';
     },
     setFly(on) {
@@ -331,7 +332,7 @@ export function createHud(root, actions) {
     // Flight animation: the screen fades to a starfield, onCovered() runs once it is fully covered
     // (the next planet is built then), and the starfield fades out after `sec` seconds in all.
     flight(title, sec, onCovered) {
-      flightTitle.textContent = title;
+      setText(flightTitle, title);
       flightLayer.classList.add('show');
       const FADE = 600;
       after(FADE, () => {
@@ -340,13 +341,13 @@ export function createHud(root, actions) {
       });
     },
     setSeason({ name, bonus, clock, progress }) {
-      seasonName.textContent = name;
-      seasonBonus.textContent = bonus;
-      seasonClock.textContent = clock;
+      setText(seasonName, name);
+      setText(seasonBonus, bonus);
+      setText(seasonClock, clock);
       seasonFill.style.width = (progress * 100).toFixed(1) + '%';
     },
     // FPS readout (settings → show FPS); null hides it.
-    setFps(text) { fpsEl.hidden = text == null; if (text != null && fpsEl.textContent !== text) fpsEl.textContent = text; },
+    setFps(text) { fpsEl.hidden = text == null; if (text != null) setText(fpsEl, text); },
     hideSound() { hasSound = false; },
     hideFullscreen() { hasFull = false; },
     onFullscreenKey() { if (hasFull) actions.onFullscreen(); },
@@ -359,42 +360,42 @@ export function createHud(root, actions) {
       if (panelKey !== 'b' + slotId) openBuild(slotId);
       const free = extra.tickets > 0;
       refs.instant.hidden = !extra.instant || free;
-      refs.ticket.textContent = free ? `🎫 ×${extra.tickets}` : '';
+      setText(refs.ticket, free ? `:ticket: ×${extra.tickets}` : '');
       for (const it of info) {
         const r = refs.cards[it.type];
         r.c.className = 'bcard ' + it.state;
         if (it.state === 'locked') {
-          r.sub.textContent = t('card.locked');
-          r.price.textContent = fmt(it.unlock);
+          setText(r.sub, t('card.locked'));
+          setText(r.price, fmt(it.unlock));
         } else {
-          r.sub.textContent = it.sub || (it.type === 'park' ? t('card.park') : '+' + fmtRate(it.income) + t('perSec'));
-          r.price.textContent = free ? t('card.free') : resIcon() + ' ' + fmt(it.cost);
+          setText(r.sub, it.sub || (it.type === 'park' ? t('card.park') : '+' + fmtRate(it.income) + t('perSec')));
+          setText(r.price, free ? t('card.free') : resIcon() + ' ' + fmt(it.cost));
         }
       }
     },
     // u: { icon, name, level, max, income, next, cost, can, note, instant, pickSpec }
     showUpgrade(slotId, u) {
       if (panelKey !== 'u' + slotId) openUpgrade(slotId);
-      refs.title.textContent = `${u.icon} ${u.name}`;
+      setText(refs.title, `${u.icon} ${u.name}`);
       refs.instant.hidden = !u.instant || u.level >= u.max || !!u.pickSpec;
       if (u.pickSpec) {
-        refs.pips.textContent = '●'.repeat(u.level) + '○'.repeat(u.max - u.level) + '  ' + t('up.level', { l: u.level, m: u.max });
-        refs.info.textContent = u.infoText || t('up.income', { a: fmtRate(u.income) });
-        refs.note.textContent = t('up.specNote');
-        refs.up.textContent = t('up.specBtn');
+        setText(refs.pips, ':pip:'.repeat(u.level) + ':pip0:'.repeat(u.max - u.level) + '  ' + t('up.level', { l: u.level, m: u.max }));
+        setText(refs.info, u.infoText || t('up.income', { a: fmtRate(u.income) }));
+        setText(refs.note, t('up.specNote'));
+        setText(refs.up, t('up.specBtn'));
         refs.up.className = 'big-btn spec';
         return;
       }
-      refs.pips.textContent = '●'.repeat(u.level) + '○'.repeat(u.max - u.level) + '  ' + t('up.level', { l: u.level, m: u.max });
-      refs.info.textContent = u.infoText || (u.level >= u.max
+      setText(refs.pips, ':pip:'.repeat(u.level) + ':pip0:'.repeat(u.max - u.level) + '  ' + t('up.level', { l: u.level, m: u.max }));
+      setText(refs.info, u.infoText || (u.level >= u.max
         ? t('up.income', { a: fmtRate(u.income) })
-        : t('up.incomeNext', { a: fmtRate(u.income), b: fmtRate(u.next) }));
-      refs.note.textContent = u.note || '';
+        : t('up.incomeNext', { a: fmtRate(u.income), b: fmtRate(u.next) })));
+      setText(refs.note, u.note || '');
       if (u.level >= u.max) {
-        refs.up.textContent = t('up.max');
+        setText(refs.up, t('up.max'));
         refs.up.className = 'big-btn max';
       } else {
-        refs.up.textContent = t('up.btn', { c: fmt(u.cost) });
+        setText(refs.up, t('up.btn', { c: fmt(u.cost) }));
         refs.up.className = 'big-btn ' + (u.can ? 'ok' : 'coins');
       }
     },
@@ -405,7 +406,7 @@ export function createHud(root, actions) {
       root.classList.remove('panel-open');
     },
     hint(text) {
-      hint.textContent = text || '';
+      setText(hint, text || '');
       hint.classList.toggle('show', !!text);
     },
     banner(title, sub) {
@@ -450,16 +451,16 @@ export function createHud(root, actions) {
         const cap = opts.streakCap || 7;
         const cur = ((opts.streak - 1) % cap) + 1;
         for (let d = 1; d <= cap; d++) {
-          days.append(h('div', 'day' + (d < cur ? ' past' : d === cur ? ' now' : ''), d === cap ? '🎫' : String(d)));
+          days.append(h('div', 'day' + (d < cur ? ' past' : d === cur ? ' now' : ''), d === cap ? ':ticket:' : String(d)));
         }
         box.append(days);
       }
-      if (opts.amount != null) box.append(h('div', 'modal-amount', resIcon() + ' ' + fmt(opts.amount) + (opts.ticket ? '  + 🎫' : '')));
+      if (opts.amount != null) box.append(h('div', 'modal-amount', resIcon() + ' ' + fmt(opts.amount) + (opts.ticket ? '  + :ticket:' : '')));
       const row = h('div', 'modal-buttons');
       for (const b of opts.buttons) {
         const e = h('button', 'mbtn ' + (b.kind || 'primary'));
         if (b.sub) e.append(h('div', 'mbtn-main', b.label), h('div', 'mbtn-sub', b.sub));
-        else e.textContent = b.label;
+        else setText(e, b.label);
         e.addEventListener('click', () => { closeModal(); b.onClick(); });
         row.append(e);
         if (b.kind !== 'ad') escAction = () => e.click(); // Esc = the last non-ad choice (take / later / ok)
@@ -492,11 +493,11 @@ export function createHud(root, actions) {
       }
       for (const q of items) {
         const r = sheet.rows[q.id];
-        r.text.textContent = q.text;
+        setText(r.text, q.text);
         r.fill.style.width = (100 * Math.min(1, q.have / q.need)).toFixed(1) + '%';
-        r.count.textContent = `${fmt(q.have)} / ${fmt(q.need)}`;
+        setText(r.count, `${fmt(q.have)} / ${fmt(q.need)}`);
         r.row.classList.toggle('done', q.done);
-        r.claim.textContent = q.done ? t('quests.claim', { r: q.reward }) : q.reward;
+        setText(r.claim, q.done ? t('quests.claim', { r: q.reward }) : q.reward);
         r.claim.disabled = !q.done;
       }
     },
@@ -507,7 +508,7 @@ export function createHud(root, actions) {
       const grid = h('div', 'agrid');
       for (const a of items) {
         const c = h('div', 'acard' + (a.got ? ' got' : ''));
-        c.append(h('div', 'aico', a.got ? a.icon : '🔒'), h('div', 'aname', a.name), h('div', 'adesc', a.desc));
+        c.append(h('div', 'aico', a.got ? a.icon : ':lock:'), h('div', 'aname', a.name), h('div', 'adesc', a.desc));
         grid.append(c);
       }
       list.append(grid);
@@ -547,7 +548,7 @@ export function createHud(root, actions) {
     },
     // Resource icon of the home planet (after a flight).
     setResource() {
-      coinIco.textContent = resIcon();
+      setText(coinIco, resIcon());
     },
     // ---------- galaxy view ----------
     // items: [{ p, icon, name, status, kind: 'home' | 'done' | 'next' | 'locked', here }]
@@ -615,23 +616,26 @@ export function createHud(root, actions) {
     setVisit(info) {
       visit.classList.toggle('hidden', !info);
       if (!info) return;
-      visitTitle.textContent = info.title;
-      visitHome.textContent = info.home;
+      setText(visitTitle, info.title);
+      setText(visitHome, info.home);
     },
     // ---------- stage 6 ----------
     // Second line in the money card: science and space resources.
-    setExtra(text) {
-      if (extraEl.textContent !== text) extraEl.textContent = text;
+    // One span per resource, so that a line never breaks between a number and its icon.
+    setExtra(parts) {
+      while (extraEl.children.length > parts.length) extraEl.lastChild.remove();
+      while (extraEl.children.length < parts.length) extraEl.append(h('span'));
+      parts.forEach((text, i) => setText(extraEl.children[i], text));
     },
     // Resident bubble: screen position, icon; null hides it.
     placeResident(info) {
       resident.hidden = !info;
       if (!info) return;
-      if (resident.textContent !== info.icon) resident.textContent = info.icon;
+      setText(resident, info.icon);
       resident.style.transform = `translate(${info.x.toFixed(1)}px, ${info.y.toFixed(1)}px) translate(-50%, -100%)`;
       resident.classList.toggle('ready', !!info.ready);
     },
-    // A tappable emoji crossing the screen from (x0, y0) to (x1, y1) in sec seconds; onTap(x, y) once.
+    // A tappable icon crossing the screen from (x0, y0) to (x1, y1) in sec seconds; onTap(x, y) once.
     flyer({ icon, x0, y0, x1, y1, sec, onTap, cls = '' }) {
       const f = h('button', 'flyer ' + cls, icon);
       f.style.left = x0 + 'px';
@@ -651,8 +655,8 @@ export function createHud(root, actions) {
     setDisaster(info) {
       disCard.classList.toggle('hidden', !info);
       if (!info) return;
-      disText.textContent = info.text;
-      disStop.textContent = info.stop;
+      setText(disText, info.text);
+      setText(disStop, info.stop);
       disStop.hidden = !info.stop;
       disStop.disabled = !info.can;
     },
@@ -692,13 +696,13 @@ export function createHud(root, actions) {
         list.scrollTop = scroll;
         sheet.rows = { head: box.querySelector('.modal-text'), subs };
       }
-      sheet.rows.head.textContent = d.header;
-      d.rows.forEach((r, i) => { const s = sheet.rows.subs[i]; if (s && s.textContent !== (r.sub || '')) s.textContent = r.sub || ''; });
+      setText(sheet.rows.head, d.header);
+      d.rows.forEach((r, i) => { const s = sheet.rows.subs[i]; if (s) setText(s, r.sub); });
     },
     get sheetKey() { return sheet.key; },
     setQuestBadge(n) {
       questCount = n;
-      questDot.textContent = n > 0 ? String(n) : '';
+      setText(questDot, n > 0 ? String(n) : '');
       questDot.hidden = !(n > 0);
     },
     // Paused: no clicks, no keyboard focus.
@@ -721,7 +725,7 @@ export function createHud(root, actions) {
         let n = 3;
         const timer = setInterval(() => {
           n--;
-          count.textContent = String(n);
+          setText(count, String(n));
           if (n <= 0) {
             clearInterval(timer);
             layer.remove();

@@ -74,7 +74,7 @@ export function questText(q) {
 }
 
 export function questIcon(q) {
-  return { build: q.t ? BUILDINGS[q.t].icon : '🏗️', upgrade: '⬆️', comets: '☄️', taps: '👆', rate: '📈', level: '⭐' }[q.k] || '📜';
+  return { build: q.t ? BUILDINGS[q.t].icon : ':crane:', upgrade: ':up:', comets: ':comet:', taps: ':tap:', rate: ':chart:', level: ':star:' }[q.k] || ':scroll:';
 }
 
 // { have, need, done } — have is clamped to [0, need].

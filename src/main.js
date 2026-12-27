@@ -19,6 +19,7 @@ import { createComet } from './render/comet.js';
 import { createGalaxy } from './render/galaxy.js';
 import { createControls } from './input/controls.js';
 import { createHud } from './ui/hud.js';
+import { setText } from './ui/icons.js';
 import { fmt } from './ui/format.js';
 import { createDebug } from './ui/debug.js';
 import { createSfx } from './audio/sfx.js';
@@ -70,10 +71,11 @@ function pickLanguage(suggested) {
   return new Promise((resolve) => {
     const box = document.createElement('div');
     box.className = 'lang-pick';
-    box.innerHTML = '<div class="lang-card"><div class="lang-globe">🌍</div><div class="lang-title">Planet Town</div>'
+    box.innerHTML = '<div class="lang-card"><div class="lang-globe"></div><div class="lang-title">Planet Town</div>'
       + '<div class="lang-sub">Выбери язык · Choose language</div>'
       + `<button data-l="ru" class="${suggested === 'ru' ? 'main' : ''}">Русский</button>`
       + `<button data-l="en" class="${suggested === 'en' ? 'main' : ''}">English</button></div>`;
+    setText(box.querySelector('.lang-globe'), ':globe:');
     box.addEventListener('click', (e) => {
       const l = e.target.closest('button')?.dataset.l;
       if (!l) return;
@@ -127,7 +129,7 @@ function deviceQuality() {
   if (touch) return cores <= 4 || mem <= 3 ? 'low' : 'medium';
   return cores <= 2 || mem <= 2 ? 'medium' : 'high';
 }
-let manualQuality = false;   // picked with the ⚙️ button: no more automatic lowering this session
+let manualQuality = false;   // picked in the settings: no more automatic lowering this session
 applyQuality(startQuality);
 let potato = false;          // already at the lowest level and still slow: render below native resolution
 
@@ -197,7 +199,7 @@ const hud = createHud(document.getElementById('hud'), {
     save();
   },
   qualityName: () => t('quality.' + state.quality),
-  onOpenMenu: () => { sfx.unlock(); select(-1); },
+  onOpenMenu: () => { sfx.unlock(); sfx.click(); select(-1); },
   getSettings: () => ({
     ...state.opt, quality: state.quality, lang: hosted ? null : getLang(),
     canVibrate: typeof navigator.vibrate === 'function',
@@ -210,7 +212,8 @@ const hud = createHud(document.getElementById('hud'), {
       sfx.setVolumes(o.fx, o.mus);
       if (key === 'fx' && performance.now() - fxTapAt > 160) { fxTapAt = performance.now(); sfx.tap(); } // a sample of the new level
     }
-    else if (key === 'vibro') { o.vibro = v; sfx.setVibrate(v); if (v) sfx.buzz?.(30); }
+    else if (key !== 'reset') sfx.click();
+    if (key === 'vibro') { o.vibro = v; sfx.setVibrate(v); if (v) sfx.buzz?.(30); }
     else if (key === 'quality') { manualQuality = true; applyQuality(v); }
     else if (key === 'autoQ') { o.autoQ = v; if (v) manualQuality = false; }
     else if (key === 'shadows') { o.shadows = v; applyQuality(state.quality); }
@@ -378,7 +381,7 @@ function openSpec(i) {
       world.syncBuilding(i, state.buildings[i], true);
       world.burstCoins(i, 12);
       sfx.chest();
-      hud.toast(`✨ ${def.name} → ${sp.name}`);
+      hud.toast(`:spark: ${def.name} → ${sp.name}`);
       refreshPanel();
       save();
     },
@@ -432,7 +435,7 @@ function openChest(reward) {
     });
   }
   buttons.push({ label: t('take'), kind: 'primary', onClick: () => grant(reward) });
-  hud.modal({ icon: '🎁', title: t('chest.title'), text: t('chest.text'), amount: reward, buttons });
+  hud.modal({ icon: ':gift:', title: t('chest.title'), text: t('chest.text'), amount: reward, buttons });
 }
 
 async function useFlare() {
@@ -497,7 +500,7 @@ function checkReturn(awaySec) {
   }
   buttons.push({ label: t('take'), kind: 'primary', onClick: () => grant(amount) });
   const capped = awaySec > ADS.offlineMaxSec ? t('return.capped', { time: fmtAway(ADS.offlineMaxSec) }) : '';
-  hud.modal({ icon: '🌙', title: t('return.title'), text: t('return.text', { time: fmtAway(awaySec), capped }), amount, buttons });
+  hud.modal({ icon: ':moon:', title: t('return.title'), text: t('return.text', { time: fmtAway(awaySec), capped }), amount, buttons });
 }
 
 function refreshPanel() {
@@ -564,7 +567,7 @@ function baseRate() {
 }
 const retentionCtx = () => ({ rate: baseRate() });
 
-const rewardText = (r) => (r.ticket ? '🎫' : resIcon() + ' ' + fmt(r.coins));
+const rewardText = (r) => (r.ticket ? ':ticket:' : resIcon() + ' ' + fmt(r.coins));
 
 function questItems(ctx) {
   return state.quests.map((q) => {
@@ -631,7 +634,7 @@ function tryDaily() {
   }
   buttons.push({ label: t('take'), kind: 'primary', onClick: () => take(1) });
   const text = streak === 1 ? t('daily.first') : t('daily.streak', { n: streak });
-  hud.modal({ icon: '🎁', title: t('daily.title'), text, amount: r.coins, ticket: r.ticket, streak, streakCap: DAILY.streakCap, buttons });
+  hud.modal({ icon: ':gift:', title: t('daily.title'), text, amount: r.coins, ticket: r.ticket, streak, streakCap: DAILY.streakCap, buttons });
   sfx.chest();
 }
 
@@ -639,7 +642,7 @@ const notified = new Set();   // quests already announced as done
 let questsPrimed = false;
 
 // A complete planet offers the flight to the next one; on the last planet, Playables (Design §5): tell the
-// player when there is no more content. Shown once per planet per session; the 🚀 button reopens the offer.
+// player when there is no more content. Shown once per planet per session; the :rocket: button reopens the offer.
 let pendingComplete = false;
 let completeShown = isComplete(state) && !canFly(state); // the last planet, finished in an earlier session
 function showComplete() {
@@ -659,7 +662,7 @@ function showComplete() {
     });
   } else {
     hud.modal({
-      icon: '👑', title: t('complete.title'),
+      icon: ':crown:', title: t('complete.title'),
       text: t('complete.text', { n: slots.length, l: ECONOMY.maxLevel }),
       buttons: [{ label: t('complete.ok'), kind: 'primary', onClick: () => {} }],
     });
@@ -690,6 +693,7 @@ async function doFly() {
 
 function warpToNext() {
   const next = nextPlanet(state);
+  sfx.fly();
   hud.flight(t('fly.flight', { name: next.name }), PLANET.flightSec, () => {
     flyToNextPlanet(state);
     resetLive();
@@ -810,6 +814,7 @@ async function travel(p) {
   select(-1);
   if (inPlaygama) await ads.interstitial('planet_flight');
   const def = PLANETS[p];
+  sfx.fly();
   hud.flight(t('fly.flight', { name: def.name }), PLANET.flightSec, () => {
     leaveGalaxy();
     resetLive();
@@ -861,6 +866,7 @@ function betaGo(p) {
   flying = true;
   select(-1);
   const def = PLANETS[p];
+  sfx.fly();
   hud.flight(t('fly.flight', { name: def.name }), PLANET.flightSec, () => {
     leaveGalaxy();
     resetLive();
@@ -914,7 +920,7 @@ function openBeta() {
   select(-1);
   if (!beta.on) {
     hud.modal({
-      icon: '🧪', title: t('beta.title'), text: t('beta.text'),
+      icon: ':science:', title: t('beta.title'), text: t('beta.text'),
       buttons: [
         { label: t('beta.enable'), kind: 'spec', onClick: () => startBeta() },
         { label: t('beta.cancel'), kind: 'plain', onClick: () => {} },
@@ -924,12 +930,12 @@ function openBeta() {
   }
   const tool = (icon, key, run) => ({ icon, text: t('beta.' + key), sub: t('beta.' + key + '.d'), onClick: () => { hud.closeModal(); run(); refreshPanel(); } });
   hud.showBeta([
-    tool('🌌', 'planets', () => openPlanets()),
-    tool('🏛', 'showcase', () => { betaShowcase(); sfx.build(); }),
-    tool('⭐', 'max', () => { betaMax(); sfx.upgrade(); }),
-    tool('🧹', 'clear', () => { betaClear(); sfx.tap(); }),
-    tool('🍂', 'season', () => { state.seasonTime = TIMING.seasonSec; }),
-    tool('🚪', 'exit', () => { location.reload(); }),
+    tool(':galaxy:', 'planets', () => openPlanets()),
+    tool(':museum:', 'showcase', () => { betaShowcase(); sfx.build(); }),
+    tool(':star:', 'max', () => { betaMax(); sfx.upgrade(); }),
+    tool(':leaf:', 'clear', () => { betaClear(); sfx.tap(); }),
+    tool(':leaf:', 'season', () => { state.seasonTime = TIMING.seasonSec; }),
+    tool(':home:', 'exit', () => { location.reload(); }),
   ]);
 }
 
@@ -956,9 +962,9 @@ function buildCardState(type, free) {
 // Second line of the money card: science and the space stock.
 function extraLine() {
   const parts = [];
-  if (state.sci >= 1 || E.sciRate(state) > 0) parts.push(`🔬 ${fmt(Math.floor(state.sci))}`);
+  if (state.sci >= 1 || E.sciRate(state) > 0) parts.push(`:science: ${fmt(Math.floor(state.sci))}`);
   for (const p of PLANETS) if ((state.res[p.id] || 0) >= 1) parts.push(`${p.res} ${fmt(Math.floor(state.res[p.id]))}`);
-  return parts.join('  ');
+  return parts;
 }
 
 // Empire sheet: research, trade, statistics, skins.
@@ -984,7 +990,7 @@ function empireData() {
       rows.push({
         icon: x.icon, text: x.name, cls: done ? 'done' : need ? 'lock' : '',
         sub: `${need ? t('emp.needTech', { name: need.name }) + ' · ' : ''}${x.desc} · ${x.res ? t('emp.costRes', { s: fmt(x.sci), r: fmt(x.res) }) : t('emp.cost', { s: fmt(x.sci) })}`,
-        btn: { label: done ? '✔' : need ? '🔒' : t('emp.learn'), disabled: !!err, onClick: () => doResearch(x.id) },
+        btn: { label: done ? ':check:' : need ? ':lock:' : t('emp.learn'), disabled: !!err, onClick: () => doResearch(x.id) },
       });
     }
   } else if (empTab === 'trade') {
@@ -1001,25 +1007,25 @@ function empireData() {
         btn2: { label: t('emp.sellAll'), disabled: n < 1, onClick: () => doSell(p.id, Infinity) },
       });
     }
-    if (!rows.length) rows.push({ icon: '🪐', text: t('emp.noRes') });
+    if (!rows.length) rows.push({ icon: ':galaxy:', text: t('emp.noRes') });
   } else if (empTab === 'stats') {
     const s = state.stats;
     const hm = (sec) => `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, '0')}`;
     header = '';
     const stat = (icon, k, v) => rows.push({ icon, text: t('stat.' + k), sub: v, cls: 'stat' });
-    stat('💰', 'earnedAll', fmt(s.earnedAll || state.earned));
-    stat('📈', 'rate', fmtSmall(E.totalIncome(state, slots)) + t('perSec'));
-    stat('🔬', 'sci', `${fmt(Math.floor(state.sci))} · +${fmtSmall(E.sciRate(state))}${t('perSec')}`);
-    stat('⏱️', 'play', hm(state.playTime));
-    stat('🏗️', 'built', fmt(s.built));
-    stat('⬆️', 'upgrades', fmt(s.upgrades));
-    stat('👆', 'taps', fmt(s.taps));
-    stat('☄️', 'comets', fmt(s.comets));
-    stat('🛸', 'events', fmt(s.events));
-    stat('🧑', 'residents', fmt(s.residents));
-    stat('🛡️', 'disasters', fmt(s.disasters));
-    stat('🪐', 'planets', `${state.done.length} / ${PLANETS.length}`);
-    stat('🧠', 'tech', `${state.tech.length} / ${TECH.length}`);
+    stat(':coins:', 'earnedAll', fmt(s.earnedAll || state.earned));
+    stat(':chart:', 'rate', fmtSmall(E.totalIncome(state, slots)) + t('perSec'));
+    stat(':science:', 'sci', `${fmt(Math.floor(state.sci))} · +${fmtSmall(E.sciRate(state))}${t('perSec')}`);
+    stat(':clock:', 'play', hm(state.playTime));
+    stat(':crane:', 'built', fmt(s.built));
+    stat(':up:', 'upgrades', fmt(s.upgrades));
+    stat(':tap:', 'taps', fmt(s.taps));
+    stat(':comet:', 'comets', fmt(s.comets));
+    stat(':ufo:', 'events', fmt(s.events));
+    stat(':person:', 'residents', fmt(s.residents));
+    stat(':shield:', 'disasters', fmt(s.disasters));
+    stat(':galaxy:', 'planets', `${state.done.length} / ${PLANETS.length}`);
+    stat(':bulb:', 'tech', `${state.tech.length} / ${TECH.length}`);
     const by = E.incomeByType(state, slots);
     for (const type of BUILDING_ORDER) if (by[type] > 0) rows.push({ icon: BUILDINGS[type].icon, text: `${t('stat.byType')}: ${BUILDINGS[type].name}`, sub: fmtSmall(by[type]) + t('perSec'), cls: 'stat' });
     key = Object.keys(by).join();
@@ -1030,7 +1036,7 @@ function empireData() {
       const on = state.skin === sk.id;
       key += (open ? 1 : 0) + (on ? 'o' : '');
       rows.push({
-        icon: open ? sk.icon : '🔒', text: sk.name, sub: sk.desc, cls: on ? 'on' : open ? '' : 'lock',
+        icon: open ? sk.icon : ':lock:', text: sk.name, sub: sk.desc, cls: on ? 'on' : open ? '' : 'lock',
         btn: { label: on ? t('emp.skinOn') : t('emp.skinPick'), disabled: !open || on, onClick: () => pickSkin(sk.id) },
       });
     }
@@ -1132,7 +1138,7 @@ function startEvent() {
   if (kind === 'ufo') {
     hud.toast(t('ev.ufo'));
     const ltr = Math.random() < 0.5;
-    hud.flyer({ icon: '🛸', x0: ltr ? -40 : W + 40, y0: H * rand(0.25, 0.45), x1: ltr ? W + 40 : -40, y1: H * rand(0.2, 0.5), sec: EVENTS.ufoSec,
+    hud.flyer({ icon: ':ufo:', x0: ltr ? -40 : W + 40, y0: H * rand(0.25, 0.45), x1: ltr ? W + 40 : -40, y1: H * rand(0.2, 0.5), sec: EVENTS.ufoSec,
       onTap: (x, y) => catchFlyer(x, y, eventReward(EVENTS.ufoRewardSec, 25)) });
     sfx.comet();
   } else if (kind === 'meteors') {
@@ -1140,7 +1146,7 @@ function startEvent() {
     for (let i = 0; i < EVENTS.meteors; i++) {
       after(i * 700, () => {
         const x0 = W * rand(0.15, 1.05);
-        hud.flyer({ icon: '☄️', cls: 'small', x0, y0: -40, x1: x0 - W * 0.35, y1: H + 40, sec: EVENTS.meteorSec * rand(0.55, 0.8),
+        hud.flyer({ icon: ':comet:', cls: 'small', x0, y0: -40, x1: x0 - W * 0.35, y1: H + 40, sec: EVENTS.meteorSec * rand(0.55, 0.8),
           onTap: (x, y) => catchFlyer(x, y, eventReward(EVENTS.meteorRewardSec, 5)) });
       });
     }
@@ -1211,7 +1217,7 @@ function placeResident() {
   world.slotScreen(r.slot, world.buildingTop(r.slot) + 0.5, scr);
   if (scr.facing < 0.25) { hud.placeResident(null); return; }
   const done = r.accepted && requestDone(state, slots, r);
-  const icon = r.k === 'gift' ? '🎁' : done ? '✅' : r.accepted ? (r.k === 'near' ? BUILDINGS[r.t].icon : '⬆️') : '💬';
+  const icon = r.k === 'gift' ? ':gift:' : done ? ':ok:' : r.accepted ? (r.k === 'near' ? BUILDINGS[r.t].icon : ':up:') : ':chat:';
   hud.placeResident({ x: scr.x, y: scr.y, icon, ready: done });
 }
 function residentTap() {
@@ -1231,7 +1237,7 @@ function residentTap() {
   }
   if (r.accepted) { hud.toast(t('rq.wait', { text: requestText(r) })); sfx.tap(); return; }
   hud.modal({
-    icon: '🧑', title: t('rq.title'), text: requestText(r),
+    icon: ':person:', title: t('rq.title'), text: requestText(r),
     buttons: [
       { label: t('rq.decline'), kind: 'plain', onClick: () => { live.req = null; } },
       { label: t('rq.accept'), kind: 'primary', onClick: () => { r.accepted = true; } },
@@ -1262,7 +1268,7 @@ function checkRetention() {
   if (got.length) {
     // Several at once (e.g. an old save): one summary instead of a pile of toasts.
     if (got.length > 2) hud.toast(t('toast.achMany', { n: got.length }));
-    else for (const a of got) hud.toast(`🏆 ${a.name}: ${a.desc}`);
+    else for (const a of got) hud.toast(`:trophy: ${a.name}: ${a.desc}`);
     sfx.upgrade();
     save();
   }
@@ -1272,7 +1278,7 @@ function checkRetention() {
 // first planet is built anew under the warp screen. No page reload: it could cut the save off.
 function askReset() {
   hud.modal({
-    icon: '⚠️', title: t('reset.title'), text: t('reset.text'),
+    icon: ':warn:', title: t('reset.title'), text: t('reset.text'),
     buttons: [
       { label: t('reset.yes'), kind: 'danger', onClick: () => doReset() },
       { label: t('reset.no'), kind: 'plain', onClick: () => {} }, // last: Esc means "no"
@@ -1284,6 +1290,7 @@ function doReset() {
   flying = true;
   select(-1);
   const def = PLANETS[0];
+  sfx.fly();
   hud.flight(`${def.icon} ${def.name}`, PLANET.flightSec, () => {
     leaveGalaxy();
     resetLive();
@@ -1374,7 +1381,7 @@ function seasonCard(env) {
   hud.setSeason({
     name: `${info.icon} ${info.name}`,
     bonus: info.bonus,
-    clock: `${env.day > 0.5 ? '☀️' : '🌙'} ${clockText(state.dayTime)}`,
+    clock: `${env.day > 0.5 ? ':sun:' : ':moon:'} ${clockText(state.dayTime)}`,
     progress: seasonProgress(state),
   });
 }

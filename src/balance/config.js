@@ -47,21 +47,12 @@ const text = (o, fields) => {
 // Every planet has its own civilisation: the five economic roles (house … factory) look, are called and are
 // drawn differently per planet (names: i18n 'b.<type>' on Earth, 'b.<planet>.<type>' elsewhere; models:
 // render/models.js). The theme is the home planet (i18n setTheme).
-export const PLANET_ICONS = Object.freeze({
-  earth:   { house: '🏠', farm: '🌾', park: '🌳', shop: '🏪', factory: '🏭' },
-  mars:    { house: '⛺', farm: '🌱', park: '🌵', shop: '🚀', factory: '⛏️' },
-  jupiter: { house: '🎈', farm: '🌀', park: '☁️', shop: '🛸', factory: '⚡' },
-  pluto:   { house: '🧊', farm: '🍄', park: '❄️', shop: '🔭', factory: '🔷' },
-  venus:   { house: '🏯', farm: '🍋', park: '🌋', shop: '🎪', factory: '🔥' },
-  saturn:  { house: '🛖', farm: '🫧', park: '🪸', shop: '🛰️', factory: '💫' },
-  europa:  { house: '🫙', farm: '🦑', park: '🐚', shop: '⚓', factory: '🧊' },
-});
-// Civic buildings look alike everywhere; the wonder is each planet's own.
-const COMMON_ICONS = { school: '🏫', hospital: '🏥', power: '🔌', port: '🛸' };
-export const WONDER_ICONS = Object.freeze({ earth: '🗽', mars: '🗿', jupiter: '🎡', pluto: '💠', venus: '🌺', saturn: '💍', europa: '🐋' });
+// Icons are named like ':coin:' and drawn by ui/icons.js; a building's icon is a photo of its own 3D model.
+// Civic buildings look alike everywhere; the wonder and the economic five are each planet's own.
+const COMMON = ['school', 'hospital', 'power', 'port'];
 const building = (o) => text(o, {
   name: () => { const k = `b.${getTheme()}.${o.id}`; const v = t(k); return v === k ? t('b.' + o.id) : v; },
-  icon: () => (o.id === 'wonder' ? WONDER_ICONS[getTheme()] : COMMON_ICONS[o.id] || (PLANET_ICONS[getTheme()] || PLANET_ICONS.earth)[o.id]) || '🏛️',
+  icon: () => (COMMON.includes(o.id) ? `:b-${o.id}:` : `:b-${getTheme()}-${o.id}:`),
 });
 export const BUILDINGS = Object.freeze({
   house:   building({ id: 'house',   cost: 25,   income: 1,  unlock: 0,    season: 'autumn' }),
@@ -131,19 +122,19 @@ export const WORLD = Object.freeze({
 // relief: seed (noise offset), roll / peaks (hill heights ×), craters (count); river: width ×, water:
 // 'river' (flowing water), 'ice' (frozen), 'dry' (an empty canyon), 'none' (no bed at all), 'lava' (molten
 // glowing rock), 'ocean' (open turquoise water that never freezes).
-// res: the planet's resource (the money of its civilisation, shown instead of 🪙). Colours, flora, sky,
+// res: the planet's resource (the money of its civilisation, shown instead of the coin). Colours, flora, sky,
 // vehicles and music live in render/*.js and audio/music.js, keyed by id.
 const planet = (id, icon, res, relief, river) => text({ id, icon, res, relief, river }, {
   name: () => t('planet.' + id), resName: () => t('res.' + id), desc: () => t('pdesc.' + id),
 });
 export const PLANETS = Object.freeze([
-  planet('earth',   '🌍', '🪙', { seed: 0,   roll: 1,    peaks: 1 },                 { width: 1,   water: 'river' }),
-  planet('mars',    '🔴', '🪨', { seed: 71,  roll: 1.1,  peaks: 0.8, craters: 10 },  { width: 1.4, water: 'dry' }),
-  planet('jupiter', '🪐', '🔋', { seed: 113, roll: 0.45, peaks: 0 },                 { width: 1,   water: 'none' }),
-  planet('pluto',   '🧊', '💎', { seed: 37,  roll: 1.2,  peaks: 1.6, craters: 4 },   { width: 0.9, water: 'ice' }),
-  planet('venus',   '🟡', '🟨', { seed: 151, roll: 1.3,  peaks: 1.1, craters: 6 },   { width: 1.2, water: 'lava' }),
-  planet('saturn',  '💫', '⚗️', { seed: 199, roll: 0.8,  peaks: 0.3 },                { width: 1,   water: 'none' }),
-  planet('europa',  '🌐', '💧', { seed: 233, roll: 0.7,  peaks: 0.5, craters: 3 },   { width: 1.5, water: 'ocean' }),
+  planet('earth',   ':p-earth:', ':coin:', { seed: 0,   roll: 1,    peaks: 1 },                 { width: 1,   water: 'river' }),
+  planet('mars',    ':p-mars:', ':rock:', { seed: 71,  roll: 1.1,  peaks: 0.8, craters: 10 },  { width: 1.4, water: 'dry' }),
+  planet('jupiter', ':p-jupiter:', ':battery:', { seed: 113, roll: 0.45, peaks: 0 },                 { width: 1,   water: 'none' }),
+  planet('pluto',   ':p-pluto:', ':diamond:', { seed: 37,  roll: 1.2,  peaks: 1.6, craters: 4 },   { width: 0.9, water: 'ice' }),
+  planet('venus',   ':p-venus:', ':amber:', { seed: 151, roll: 1.3,  peaks: 1.1, craters: 6 },   { width: 1.2, water: 'lava' }),
+  planet('saturn',  ':p-saturn:', ':helium:', { seed: 199, roll: 0.8,  peaks: 0.3 },                { width: 1,   water: 'none' }),
+  planet('europa',  ':p-europa:', ':drop:', { seed: 233, roll: 0.7,  peaks: 0.5, craters: 3 },   { width: 1.5, water: 'ocean' }),
 ]);
 export const PLANET = Object.freeze({
   incomeBonus: 0.5,       // + to every income per completed planet (×1.5, ×2, ×2.5)
@@ -172,10 +163,10 @@ const seasonBonus = (id) => {
 };
 const season = (id, icon) => text({ icon }, { name: () => t('season.' + id), bonus: () => seasonBonus(id) });
 export const SEASON_INFO = Object.freeze({
-  spring: season('spring', '🌸'),
-  summer: season('summer', '☀️'),
-  autumn: season('autumn', '🍂'),
-  winter: season('winter', '❄️'),
+  spring: season('spring', ':blossom:'),
+  summer: season('summer', ':sun:'),
+  autumn: season('autumn', ':leaf:'),
+  winter: season('winter', ':snow:'),
 });
 
 export const TIMING = Object.freeze({
@@ -222,16 +213,16 @@ export const SPEC_LEVEL = 3;
 // desc is generated from the numbers (i18n specDesc).
 const spec = (id, o) => text(o, { name: () => t('spec.' + id), desc: () => specDesc(o) });
 export const SPECS = Object.freeze({
-  house:   [spec('cottage',  { icon: '🏡', mul: 1.6 }),
-            spec('hotel',    { icon: '🏨', tap: 4 })],
-  farm:    [spec('agro',     { icon: '🚜', mul: 1.6 }),
-            spec('apiary',   { icon: '🐝', aura: 0.05 })],
-  park:    [spec('garden',   { icon: '🌺', parkMul: 1.5 }),
-            spec('rides',    { icon: '🎡', income: 12 })],
-  shop:    [spec('bazaar',   { icon: '🛍️', mul: 1.6 }),
-            spec('museum',   { icon: '🏛️', aura: 0.06 })],
-  factory: [spec('conveyor', { icon: '⚙️', mul: 1.6 }),
-            spec('power',    { icon: '⚡', aura: 0.06 })],
+  house:   [spec('cottage',  { icon: ':cottage:', mul: 1.6 }),
+            spec('hotel',    { icon: ':hotel:', tap: 4 })],
+  farm:    [spec('agro',     { icon: ':wheat:', mul: 1.6 }),
+            spec('apiary',   { icon: ':bee:', aura: 0.05 })],
+  park:    [spec('garden',   { icon: ':flower:', parkMul: 1.5 }),
+            spec('rides',    { icon: ':ferris:', income: 12 })],
+  shop:    [spec('bazaar',   { icon: ':bag:', mul: 1.6 }),
+            spec('museum',   { icon: ':museum:', aura: 0.06 })],
+  factory: [spec('conveyor', { icon: ':gear:', mul: 1.6 }),
+            spec('power',    { icon: ':bolt:', aura: 0.06 })],
 });
 
 export const QUESTS = Object.freeze({
@@ -252,7 +243,7 @@ export const DAILY = Object.freeze({
 });
 
 // ---------- Stage 6: research, events, disasters, residents, skins ----------
-// Research: paid with science (🔬, made by schools) and, at the top, with space resources (res: units of any).
+// Research: paid with science (made by schools) and, at the top, with space resources (res: units of any).
 // Kept across planets. fx: buildCost / upCost (× price), income (+ share), farm (+ share to houses and farms),
 // tap (×), comet (× comet and event rewards), colony / trade (+ share), shield (− disaster loss), offline (×),
 // events (× gap between events).
@@ -260,19 +251,19 @@ const tech = (id, icon, sci, fx, need = null, res = 0) => text({ id, icon, sci, 
   name: () => t('tech.' + id), desc: () => t('tech.' + id + '.d'),
 });
 export const TECH = Object.freeze([
-  tech('cranes',    '🏗️', 15,   { buildCost: 0.85 }),
-  tech('fert',      '🧪', 30,   { farm: 0.25 }),
-  tech('fingers',   '👆', 40,   { tap: 2 }),
-  tech('engineers', '🔧', 80,   { upCost: 0.85 }, 'cranes'),
-  tech('scope',     '🔭', 120,  { comet: 1.5 }, 'fingers'),
-  tech('radar',     '📡', 200,  { events: 0.7 }, 'scope'),
-  tech('shield',    '🛡️', 260,  { shield: 0.5 }, 'engineers'),
-  tech('auto',      '🤖', 400,  { offline: 2 }, 'fert'),
-  tech('mining',    '⛏️', 600,  { colony: 0.5 }, 'engineers', 50),
-  tech('routes',    '🛤️', 900,  { trade: 0.3 }, 'mining', 100),
-  tech('domes',     '🫧', 1500, { shield: 0.5 }, 'shield', 200),
-  tech('cranes2',   '🏙️', 2500, { buildCost: 0.85, upCost: 0.85 }, 'domes', 400),
-  tech('quantum',   '⚛️', 5000, { income: 0.2 }, 'cranes2', 800),
+  tech('cranes',    ':crane:', 15,   { buildCost: 0.85 }),
+  tech('fert',      ':sprout:', 30,   { farm: 0.25 }),
+  tech('fingers',   ':tap:', 40,   { tap: 2 }),
+  tech('engineers', ':wrench:', 80,   { upCost: 0.85 }, 'cranes'),
+  tech('scope',     ':scope:', 120,  { comet: 1.5 }, 'fingers'),
+  tech('radar',     ':radar:', 200,  { events: 0.7 }, 'scope'),
+  tech('shield',    ':shield:', 260,  { shield: 0.5 }, 'engineers'),
+  tech('auto',      ':robot:', 400,  { offline: 2 }, 'fert'),
+  tech('mining',    ':pick:', 600,  { colony: 0.5 }, 'engineers', 50),
+  tech('routes',    ':rail:', 900,  { trade: 0.3 }, 'mining', 100),
+  tech('domes',     ':dome:', 1500, { shield: 0.5 }, 'shield', 200),
+  tech('cranes2',   ':city:', 2500, { buildCost: 0.85, upCost: 0.85 }, 'domes', 400),
+  tech('quantum',   ':atom:', 5000, { income: 0.2 }, 'cranes2', 800),
 ]);
 
 // Random events: a UFO and a meteor shower to tap, an aurora that lifts income for a while.
@@ -289,7 +280,7 @@ export const DISASTER = Object.freeze({
   powerShield: 0.04,      // protection per level of power plants on the planet
   stopRateSec: 20,        // "protect now" costs income/s × 20
   kinds: Object.freeze({ earth: 'storm', mars: 'dust', jupiter: 'lightning', pluto: 'blizzard', venus: 'acid', saturn: 'meteor', europa: 'quake' }),
-  icons: Object.freeze({ storm: '⛈️', dust: '🌪️', lightning: '⚡', blizzard: '🌨️', acid: '☁️', meteor: '☄️', quake: '🫨' }),
+  icons: Object.freeze({ storm: ':storm:', dust: ':tornado:', lightning: ':bolt:', blizzard: ':blizzard:', acid: ':acid:', meteor: ':comet:', quake: ':quake:' }),
 });
 // Residents ask for small favours: a gift to collect, a building next door, an upgrade.
 export const RESIDENTS = Object.freeze({ firstSec: 35, gapMin: 40, gapMax: 75, waitSec: 150, minBuilt: 3, giftSec: 15, rewardSec: 40, rewardMin: 30 });
@@ -297,12 +288,12 @@ export const RESIDENTS = Object.freeze({ firstSec: 35, gapMin: 40, gapMax: 75, w
 // Skins: tints for every building (material colours), unlocked by playing. test(state) → unlocked.
 const skin = (id, icon, mats, test) => text({ id, icon, mats, test }, { name: () => t('skin.' + id), desc: () => t('skin.' + id + '.d') });
 export const SKINS = Object.freeze([
-  skin('classic', '🏠', {}, () => true),
-  skin('frost',   '❄️', { body: '#e3f4ff', roof: '#bfe6ff' }, (s) => s.done.length >= 1),
-  skin('candy',   '🍬', { body: '#ffe0f0', roof: '#ffb3e0' }, (s) => s.stats.residents >= 5),
-  skin('neon',    '🌈', { body: '#c8ccff', glow: '#ff4fd8' }, (s) => s.tech.length >= 5),
-  skin('gold',    '👑', { body: '#fff1cc', roof: '#ffd25a', glow: '#ffd25a' }, (s) => s.ach.length >= 10),
-  skin('royal',   '💜', { body: '#efe2ff', roof: '#b18cff' }, (s) => s.stats.wonders >= 1),
+  skin('classic', ':home:', {}, () => true),
+  skin('frost',   ':snow:', { body: '#e3f4ff', roof: '#bfe6ff' }, (s) => s.done.length >= 1),
+  skin('candy',   ':candy:', { body: '#ffe0f0', roof: '#ffb3e0' }, (s) => s.stats.residents >= 5),
+  skin('neon',    ':neon:', { body: '#c8ccff', glow: '#ff4fd8' }, (s) => s.tech.length >= 5),
+  skin('gold',    ':crown:', { body: '#fff1cc', roof: '#ffd25a', glow: '#ffd25a' }, (s) => s.ach.length >= 10),
+  skin('royal',   ':heart:', { body: '#efe2ff', roof: '#b18cff' }, (s) => s.stats.wonders >= 1),
 ]);
 
 export const SAVE_VERSION = 4;   // v3: planets (pl, done); v4: science, research, resources, skin

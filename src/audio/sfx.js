@@ -1,4 +1,8 @@
-// Procedural sound effects (WebAudio). The context starts on the first user gesture.
+// Sound effects: recorded instruments from assets/audio (made by tools/make-audio.py), played through WebAudio.
+// The context starts on the first user gesture.
+// Effect → volume.
+const EFFECTS = { tap: 0.5, click: 0.35, coin: 0.4, build: 0.7, upgrade: 0.55, error: 0.5, chest: 0.6, comet: 0.4, fly: 0.6 };
+
 // respectSilent: leave the iPhone's ring/silent switch in charge (Playables: the system mute must be respected).
 export function createSfx({ respectSilent = false } = {}) {
   let ctx = null;
@@ -10,6 +14,16 @@ export function createSfx({ respectSilent = false } = {}) {
   let fxVol = 1, musVol = 1; // player sliders 0..1: effects and music
   let vibrate = true;     // short haptic buzz on key actions (Android; iOS Safari has no vibration API)
   let fx = null, mus = null;
+  const files = {};       // effect → its file, downloaded at start so the very first tap already sounds
+  const buffers = {};     // effect → decoded sound
+
+  const fetchFile = async (name) => {
+    const r = await fetch(`assets/audio/${name}.mp3`);
+    if (!r.ok) throw new Error(`${name}.mp3: ${r.status}`);
+    return r.arrayBuffer();
+  };
+  const decode = (data) => new Promise((ok, no) => { ctx.decodeAudioData(data, ok, no)?.catch?.(no); });
+  for (const name of Object.keys(EFFECTS)) { files[name] = fetchFile(name); files[name].catch(() => {}); }
 
   function ensure() {
     if (ctx) return ctx;
@@ -23,6 +37,7 @@ export function createSfx({ respectSilent = false } = {}) {
     mus = ctx.createGain();
     mus.connect(master);
     apply();
+    for (const name of Object.keys(EFFECTS)) files[name].then(decode).then((b) => { buffers[name] = b; }).catch(() => {});
     return ctx;
   }
 
@@ -39,20 +54,16 @@ export function createSfx({ respectSilent = false } = {}) {
     if (keepAlive) { if (audible()) keepAlive.play().catch(() => {}); else keepAlive.pause(); }
   }
 
-  function tone(freq, dur, { type = 'sine', vol = 0.3, slide = 0, delay = 0 } = {}) {
-    if (!ctx || !audible()) return;
-    const t = ctx.currentTime + delay;
-    const o = ctx.createOscillator();
+  // spread: a small random change of pitch, so repeated taps do not sound like a machine.
+  function play(name, spread = 0) {
+    if (!ctx || !audible() || !buffers[name]) return;
+    const s = ctx.createBufferSource();
     const g = ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(fx);
-    o.start(t);
-    o.stop(t + dur + 0.02);
+    s.buffer = buffers[name];
+    s.playbackRate.value = 1 + (Math.random() * 2 - 1) * spread;
+    g.gain.value = EFFECTS[name];
+    s.connect(g).connect(fx);
+    s.start();
   }
 
   // iOS: the ring/silent switch mutes Web Audio unless the page's audio session is "playback".
@@ -97,30 +108,16 @@ export function createSfx({ respectSilent = false } = {}) {
     setVolumes(f, m) { fxVol = f; musVol = m; apply(); },
     setVibrate(on) { vibrate = on; },
     buzz,
-    comet() {
-      tone(900, 0.5, { type: 'sine', vol: 0.12, slide: 0.4 });
-      tone(1400, 0.35, { type: 'triangle', vol: 0.08, slide: 0.6, delay: 0.05 });
-    },
-    chest() {
-      buzz([30, 50, 30]);
-      [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.18, delay: i * 0.06 }));
-      tone(1318, 0.5, { type: 'sine', vol: 0.1, delay: 0.28 });
-    },
-    coin() {
-      tone(1320, 0.09, { type: 'triangle', vol: 0.18 });
-      tone(1760, 0.14, { type: 'triangle', vol: 0.16, delay: 0.06 });
-    },
-    tap() { buzz(8); tone(520, 0.08, { type: 'sine', vol: 0.2, slide: 1.6 }); },
-    build() {
-      buzz(25);
-      tone(180, 0.18, { type: 'square', vol: 0.12, slide: 0.5 });
-      tone(660, 0.12, { type: 'triangle', vol: 0.2, delay: 0.08 });
-      tone(990, 0.18, { type: 'triangle', vol: 0.18, delay: 0.16 });
-    },
-    upgrade() {
-      buzz([20, 40, 20]);
-      [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, { type: 'triangle', vol: 0.18, delay: i * 0.07 }));
-    },
-    error() { buzz(60); tone(160, 0.16, { type: 'square', vol: 0.1, slide: 0.7 }); },
+    // A file of assets/audio as a decoded buffer (the music's tracks).
+    load: async (name) => decode(await fetchFile(name)),
+    comet() { play('comet', 0.03); },
+    chest() { buzz([30, 50, 30]); play('chest'); },
+    coin() { play('coin', 0.03); },
+    tap() { buzz(8); play('tap', 0.06); },
+    click() { play('click', 0.04); },
+    build() { buzz(25); play('build', 0.03); },
+    upgrade() { buzz([20, 40, 20]); play('upgrade'); },
+    error() { buzz(60); play('error'); },
+    fly() { play('fly'); },
   };
 }
