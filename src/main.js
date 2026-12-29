@@ -26,6 +26,7 @@ import { createSfx } from './audio/sfx.js';
 import { createMusic } from './audio/music.js';
 import { createPlatform, createAds } from './platform/platform.js';
 import { after, pauseAnimations, pauseTimers } from './platform/timers.js';
+import { createTelemetry } from './telemetry.js';
 import { getLang, resIcon, setLang, setTheme, t } from './i18n.js';
 
 const canvas = document.getElementById('world');
@@ -40,6 +41,7 @@ let onPlatformPause = null;
 const hearPause = (on) => { platformPaused = on; if (onPlatformPause) onPlatformPause(on); else pauseTimers(on); };
 platform.onPause(() => hearPause(true));
 platform.onResume(() => hearPause(false));
+const tele = createTelemetry(platform, () => state.quality);
 // UI language from the platform before any text is built. On a platform: its SDK only, the choice is never
 // stored. On the web a language picked by the player wins (kept apart from the save: needed before it loads).
 const LANG_KEY = 'planet-town-lang';
@@ -59,6 +61,7 @@ try {
   canSave = false;
   platform.logWarning('load failed, saving disabled for this session: ' + e?.message);
 }
+tele.loading('save_loaded', 3, { save_ok: canSave });
 // First launch on the web: ask for the language (platforms: the SDK locale is followed).
 if (!langPick && !hosted && !state.lastSeen) {
   const pick = await pickLanguage(getLang());
@@ -245,7 +248,10 @@ const ads = createAds(platform, {
 
 const controls = createControls(canvas, world, {
   onTap,
-  onInteract: () => sfx.unlock(),
+  onInteract: () => {
+    sfx.unlock();
+    if (state.planet === 0 && E.builtCount(state) === 0) teleStep('first_touch');
+  },
   onEscape: inPlaygama ? null : () => { if (hud.escape()) return; if (galaxy.active) closeGalaxy(); else if (visiting >= 0) travel(state.planet); else select(-1); },
   isPaused: () => paused,
   onRotate: (ax, ay) => galaxy.active && galaxy.rotate(ax, ay),
@@ -291,6 +297,10 @@ function suggestSlot() {
 }
 
 // ---------- actions ----------
+const teleStep = (id) => tele.step(id, PLANETS[state.planet].id, state.playTime);
+const teleMilestone = (id) => tele.milestone(id, state.playTime);
+const teleStart = () => tele.started(PLANETS[state.planet].id, state.planet + 1);
+
 function onTap(x, y) {
   if (galaxy.active) {
     if (galaxy.ready) { const p = galaxy.pick(x, y, window.innerWidth, window.innerHeight); if (p >= 0) galaxySelect(p); }
@@ -326,6 +336,7 @@ function doBuild(i, type) {
   const usedTicket = state.tickets > 0;
   const err = E.build(state, i, type, Math.floor(Math.random() * 3));
   if (err) {
+    tele.failed('build', err);
     sfx.error();
     if (err === 'coins') hud.toast(t('toast.noCoins'));
     if (err === 'locked') hud.toast(t('toast.locked', { n: fmt(E.unlockAt(state, type)) }));
@@ -334,6 +345,7 @@ function doBuild(i, type) {
     return;
   }
   state.stats.built++;
+  teleStep('building_' + E.builtCount(state));
   state.stats.builtBy[type] = (state.stats.builtBy[type] || 0) + 1;
   if (type === 'wonder') state.stats.wonders++;
   world.syncBuilding(i, state.buildings[i], true);
@@ -347,6 +359,7 @@ function doBuild(i, type) {
 
 function afterUpgrade(i) {
   state.stats.upgrades++;
+  if (state.stats.upgrades === 1) teleMilestone('first_upgrade');
   world.syncBuilding(i, state.buildings[i], true);
   world.burstCoins(i, 10);
   sfx.upgrade();
@@ -361,6 +374,7 @@ function doUpgrade(i) {
   const err = E.upgrade(state, i);
   if (err) {
     if (err === 'spec') { openSpec(i); return; }
+    tele.failed('upgrade', err);
     sfx.error();
     if (err === 'coins') { hud.toast(t('toast.noCoins')); hud.shake(); }
     if (err === 'res') { hud.toast(t('toast.res', { need: resText([E.upgradeRes(state, state.buildings[i])]) })); hud.shake(); }
@@ -595,6 +609,7 @@ let questBreak = false;   // a claimed quest ends a stretch of play: an intersti
 function doClaimQuest(id) {
   const reward = claimQuest(state, id, retentionCtx());
   if (!reward) return;
+  if (state.stats.quests === 1) teleMilestone('first_quest');
   notified.delete(id);
   questBreak = inPlaygama;
   if (reward.ticket) {
@@ -617,6 +632,7 @@ function tryDaily() {
   const r = dailyReward(streak, baseRate());
   const take = (mul) => {
     if (!takeDaily(state, today)) return;
+    teleMilestone('daily_gift_' + Math.min(streak, DAILY.streakCap));
     if (r.ticket) { state.tickets += r.ticket; hud.toast(t('toast.ticketPlus')); }
     grant(r.coins * mul);
     checkRetention();
@@ -638,6 +654,7 @@ function tryDaily() {
   sfx.chest();
 }
 
+const TELE_FUNNEL = new Set(['first', 'town10', 'full', 'complete']);   // achievements the funnel steps already tell about
 const notified = new Set();   // quests already announced as done
 let questsPrimed = false;
 
@@ -695,7 +712,9 @@ function warpToNext() {
   const next = nextPlanet(state);
   sfx.fly();
   hud.flight(t('fly.flight', { name: next.name }), PLANET.flightSec, () => {
+    teleStep('planet_completed');
     flyToNextPlanet(state);
+    teleStart();
     resetLive();
     const def = currentPlanet(state);
     applyTheme();
@@ -845,6 +864,7 @@ const beta = { on: false, towns: [] };   // towns: buildings per planet index wh
 function startBeta() {
   if (beta.on) return;
   beta.on = true;
+  tele.mute();   // the sandbox is not real progress; leaving it reloads the page
   state.done.forEach((d) => { beta.towns[d.p] = unpackBuildings(d.b); }); // finished towns are editable copies
   state.coins = BETA_COINS;
   state.earned = Math.max(state.earned, BETA_COINS);   // every building type unlocked
@@ -1266,6 +1286,7 @@ function checkRetention() {
 
   const got = checkAchievements(state, ctx);
   if (got.length) {
+    for (const a of got) if (!TELE_FUNNEL.has(a.id)) teleMilestone('ach_' + a.id);
     // Several at once (e.g. an old save): one summary instead of a pile of toasts.
     if (got.length > 2) hud.toast(t('toast.achMany', { n: got.length }));
     else for (const a of got) hud.toast(`:trophy: ${a.name}: ${a.desc}`);
@@ -1349,6 +1370,7 @@ function setPaused(source, on) {
   pauseAnimations(p);
   if (p) {
     controls.release();
+    tele.pause();
     if (firstFrame) return;   // paused while loading: nothing to save, the last visit's time must survive
     hiddenAt = platform.now();
     pausedByAd = adPlaying;
@@ -1362,7 +1384,7 @@ function setPaused(source, on) {
 
 onPlatformPause = (on) => setPaused('platform', on);
 platform.onAudioChange((on) => sfx.setAllowed(on));
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setPaused('gl', true); });
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); tele.contextLost(); setPaused('gl', true); });
 canvas.addEventListener('webglcontextrestored', () => setPaused('gl', false));
 
 // ---------- loop ----------
@@ -1417,6 +1439,7 @@ function frame(now) {
   last = now;
   if (adPlaying) { fps.warm = QUALITY.warmupSec; return; }
   trackFps(rawDt);
+  tele.frame(rawDt * 1000, !hud.modalOpen && !hud.sheetKey && !flying);
   time += dt;
   state.playTime += dt;
 
@@ -1481,6 +1504,8 @@ function frame(now) {
     firstFrame = false;
     platform.firstFrameReady();
     platform.gameReady();
+    tele.loading('first_frame', 4, { quality: state.quality, returning: state.stats.built > 0 });
+    if (state.planet === 0 && E.builtCount(state) === 0) teleStart();
     if (state.lastSeen > 0) checkReturn((platform.now() - state.lastSeen) / 1000);
   }
 }

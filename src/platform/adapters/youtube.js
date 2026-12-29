@@ -39,6 +39,7 @@ export function createYoutubePlatform() {
     onPause(cb) { safe(() => yt.system.onPause(cb)); },
     onResume(cb) { safe(() => yt.system.onResume(cb)); },
     now() { return Date.now(); },
+    sendEvent() {},
     // The only allowed source of the user's locale (navigator.language is forbidden in Playables).
     async getLanguage() {
       try { return await yt.system.getLanguage(); } catch (e) { console.warn('[ytgame] getLanguage failed', e); return 'en'; }

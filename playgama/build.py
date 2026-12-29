@@ -2,7 +2,7 @@
 """Builds the Playgama archive: python3 playgama/build.py [output.zip]
 
 The game's own files plus the Bridge SDK. index.html is changed on the way: the Bridge is the first script in
-<head>, the YouTube SDK is left out, and the game starts only after bridge.initialize().
+<head> and gets the game's version, the YouTube SDK is left out, and the game starts only after bridge.initialize().
 """
 import pathlib, re, sys, zipfile
 
@@ -11,16 +11,25 @@ out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / 'dist' / 'planet
 
 START = """  <script>
     (async () => {
+      // Loading stages for telemetry (src/telemetry.js sends the later ones): where players give up waiting.
+      const stage = (step_id, step_index, more) => {
+        try { bridge.analytics.send('loading_step', { step_id, step_index, ms: Math.round(performance.now()), ...more }); } catch {}
+      };
       try { await bridge.initialize(); } catch (e) { console.warn('[bridge] initialize', e); }
+      stage('sdk_ready', 1);
       // Preload every module and report the progress; 100 % is sent with the first frame.
       const files = @FILES@;
-      let done = 0;
+      let done = 0, failed = 0;
       bridge.setGameLoadingProgress(5);
       for (const f of files) {
         const l = document.createElement('link');
         l.rel = 'modulepreload';
         l.href = f;
-        l.onload = l.onerror = () => bridge.setGameLoadingProgress(5 + Math.round(90 * ++done / files.length));
+        l.onload = l.onerror = (e) => {
+          if (e.type === 'error') failed++;
+          bridge.setGameLoadingProgress(5 + Math.round(90 * ++done / files.length));
+          if (done === files.length) stage('files_loaded', 2, { failed });
+        };
         document.head.append(l);
       }
       const main = document.createElement('script');
@@ -37,10 +46,13 @@ def once(text, old, new):
     assert text.count(old) == 1, f'expected once in index.html: {old[:60]!r}'
     return text.replace(old, new)
 
+version = (ROOT / 'version.txt').read_text().strip()
+assert re.fullmatch(r'\d+', version), version
 src = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / 'src').rglob('*.js'))
 html = (ROOT / 'index.html').read_text(encoding='utf-8')
 html = once(html, '<html lang="ru">', '<html lang="en">')
-html = once(html, '<head>\n', '<head>\n  <script src="playgama-bridge.js"></script>\n')
+html = once(html, '<head>\n', '<head>\n  <script src="playgama-bridge.js"></script>\n'
+            f"  <script>window.GAME_VERSION = bridge.gameVersion = '{version}';</script>\n")
 cut = html.index('  <script src="https://www.youtube.com/game_api/v1"></script>')
 html = html[:cut] + START.replace('@FILES@', repr(src))
 assert 'https://' not in html

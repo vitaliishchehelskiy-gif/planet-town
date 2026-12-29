@@ -44,6 +44,7 @@ export function createMockPlatform() {
     onPause(cb) { pauseCbs.push(cb); },
     onResume(cb) { resumeCbs.push(cb); },
     now() { return Date.now(); },
+    sendEvent() {},
     // Demo ad (TZ §8.3): the HUD plugs in its countdown screen. `?noads` emulates a region without ads.
     demoAdUi: null,
     async requestRewardedAd() {

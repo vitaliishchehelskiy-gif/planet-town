@@ -49,6 +49,7 @@ export function createPlaygamaPlatform() {
 
   return {
     name: 'playgama',
+    version: window.GAME_VERSION || '',   // set by playgama/build.py
     init() {
       paused = bridge.platform.isPaused === true; // already in the background
       bridge.platform.on(EVENT_NAME.PAUSE_STATE_CHANGED, (on) => {
@@ -85,6 +86,7 @@ export function createPlaygamaPlatform() {
     onResume(cb) { resumeCbs.push(cb); },
     now() { return Date.now(); },
     async getLanguage() { return bridge.platform.language || 'en'; },
+    sendEvent(name, data) { try { bridge.analytics.send(name, data); } catch (e) { console.warn('[bridge] event', e); } },
     rewardedSupported() { return bridge.advertisement.isRewardedSupported !== false; },
     async requestRewardedAd(id) {
       if (!this.rewardedSupported()) return null;

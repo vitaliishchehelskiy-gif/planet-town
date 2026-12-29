@@ -10,6 +10,7 @@ export const PLATFORM_METHODS = Object.freeze([
   'isAudioEnabled', 'onAudioChange',
   'onPause', 'onResume', 'now', 'getLanguage',
   'requestRewardedAd', 'requestInterstitialAd',
+  'sendEvent',   // telemetry (src/telemetry.js): a no-op where the platform has no such service
 ]);
 
 const ADAPTERS = {
